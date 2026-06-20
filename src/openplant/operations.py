@@ -9,6 +9,7 @@ from typing import Any, Protocol
 from openplant.errors import DegreesOfFreedomError, ValidationError
 from openplant.models import FRACTION_TOLERANCE, MaterialState, UnitDefinition
 from openplant.thermo import IdealThermodynamicPackage
+from openplant.phase_equilibrium import RaoultLawPackage
 from openplant.units import power_to_si, pressure_to_si, temperature_to_si
 
 
@@ -319,11 +320,84 @@ class ValveOperation:
         )
 
 
+
+class FlashSeparatorOperation:
+    type_name = "flash"
+
+    def inlet_ports(self, definition: UnitDefinition) -> tuple[str, ...]:
+        return ("in",)
+
+    def outlet_ports(self, definition: UnitDefinition) -> tuple[str, ...]:
+        return ("vapor", "liquid")
+
+    def degrees_of_freedom(self, definition: UnitDefinition) -> int:
+        if "outlet_pressure" not in definition.parameters:
+            return 1
+        specifications = sum(
+            key in definition.parameters
+            for key in ("outlet_temperature", "duty", "adiabatic")
+        )
+        return 0 if specifications == 1 else 1
+
+    def solve(
+        self,
+        definition: UnitDefinition,
+        inputs: dict[str, MaterialState],
+        thermo: IdealThermodynamicPackage,
+    ) -> OperationResult:
+        _require_ports(definition, inputs, ("in",))
+        if not isinstance(thermo, RaoultLawPackage):
+            raise ValidationError(
+                "FLASH_PACKAGE_REQUIRED",
+                "Flash separator requires a phase-equilibrium package",
+                {"unit_id": definition.id},
+            )
+        feed = inputs["in"]
+        pressure = _quantity_parameter(definition, "outlet_pressure", pressure_to_si)
+        duty = 0.0
+        if "outlet_temperature" in definition.parameters:
+            temperature = _quantity_parameter(
+                definition, "outlet_temperature", temperature_to_si
+            )
+            flash = thermo.tp_flash(feed, temperature, pressure)
+            inlet_h = thermo.molar_enthalpy(feed)
+            outlet_h = (
+                flash.vapor_fraction * (flash.vapor.molar_enthalpy or 0.0)
+                + (1.0 - flash.vapor_fraction)
+                * (flash.liquid.molar_enthalpy or 0.0)
+            )
+            duty = feed.molar_flow * (outlet_h - inlet_h)
+            specification = "TP flash"
+        else:
+            if "duty" in definition.parameters:
+                duty = _quantity_parameter(definition, "duty", power_to_si)
+                specification = "PH flash with specified duty"
+            elif definition.parameters.get("adiabatic") is True:
+                specification = "adiabatic PH flash"
+            else:
+                raise DegreesOfFreedomError(
+                    "UNDERSPECIFIED_FLASH",
+                    "Flash requires temperature, duty, or adiabatic specification",
+                    {"unit_id": definition.id},
+                )
+            target_h = thermo.molar_enthalpy(feed) + duty / feed.molar_flow
+            flash = thermo.ph_flash(feed, pressure, target_h)
+        calculations = _energy_calculation(
+            thermo, flash.liquid, duty, specification
+        )
+        calculations["vapor_fraction"] = flash.vapor_fraction
+        calculations["convergence"] = flash.report.to_dict()
+        return OperationResult(
+            outputs={"vapor": flash.vapor, "liquid": flash.liquid},
+            calculations=calculations,
+        )
+
 OPERATIONS: dict[str, UnitOperation] = {
     operation.type_name: operation
     for operation in (
         SourceOperation(), SinkOperation(), MixerOperation(), SplitterOperation(),
         HeaterOperation(), PumpOperation(), ValveOperation(),
+        FlashSeparatorOperation(),
     )
 }
 

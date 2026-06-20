@@ -8,6 +8,7 @@ from typing import Any
 from openplant.errors import DegreesOfFreedomError, SimulationError, ValidationError
 from openplant.models import Connection, MaterialState, Project, UnitDefinition
 from openplant.operations import OperationWarning, operation_for
+from openplant.phase_equilibrium import RaoultLawPackage
 from openplant.thermo import IdealThermodynamicPackage
 
 RELATIVE_TOLERANCE = 1e-8
@@ -96,7 +97,7 @@ class SimulationSolver:
             )
 
         order = self._topological_order(units, project.flowsheet.connections)
-        thermo = IdealThermodynamicPackage(project.components)
+        thermo = RaoultLawPackage(project.components)
         streams: dict[str, MaterialState] = {}
         residuals: list[Residual] = []
         warnings: list[OperationWarning] = []

@@ -9,6 +9,7 @@ from openplant.models import (
     UnitDefinition,
 )
 from openplant.solver import SimulationSolver, SolveResult
+from openplant.phase_equilibrium import PengRobinsonPackage, RaoultLawPackage
 from openplant.thermo import IdealThermodynamicPackage
 
 __all__ = [
@@ -17,7 +18,9 @@ __all__ = [
     "Flowsheet",
     "IdealThermodynamicPackage",
     "MaterialState",
+    "PengRobinsonPackage",
     "Project",
+    "RaoultLawPackage",
     "SimulationSolver",
     "SolveResult",
     "UnitDefinition",

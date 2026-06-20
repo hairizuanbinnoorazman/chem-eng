@@ -65,7 +65,7 @@ class EnergyBalanceTests(unittest.TestCase):
         self.assertAlmostEqual(duty, 37_650.0)
         self.assertEqual(
             result.unit_calculations["heater"]["property_method"]["package"],
-            "openplant.ideal-v1",
+            "openplant.raoult-v1",
         )
         self.assertTrue(
             all(item.passed for item in result.residuals if item.quantity == "energy")

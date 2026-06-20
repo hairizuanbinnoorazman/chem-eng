@@ -14,11 +14,13 @@ non-reactive material balances on acyclic flowsheets.
 - Component and total-molar-flow conservation diagnostics
 - Ideal-gas and incompressible-liquid enthalpy models with provenance
 - Energy balances for mixers, heaters/coolers, pumps, and valves
+- Raoult-law bubble/dew, TP and PH flash, and a two-phase separator
+- Limited Peng–Robinson vapor compressibility for light compounds
 - Structured warnings and solver errors
 - Five golden examples and a dependency-free test suite
 
-Phase 2 adds constant-heat-capacity ideal properties and energy balances. Phase
-equilibrium remains outside the current implementation.
+Phase 3 adds bounded phase-equilibrium calculations with structured convergence
+reports. The built-in methods remain educational and have explicit support limits.
 
 ## Run
 

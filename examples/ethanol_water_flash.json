@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "name": "Ethanol-water TP flash",
+  "components": [
+    {"id": "water", "name": "Water", "formula": "H2O"},
+    {"id": "ethanol", "name": "Ethanol", "formula": "C2H6O"}
+  ],
+  "flowsheet": {
+    "units": [
+      {
+        "id": "feed",
+        "type": "source",
+        "parameters": {
+          "state": {
+            "molar_flow": {"value": 10, "unit": "mol/s"},
+            "mole_fractions": {"water": 0.5, "ethanol": 0.5},
+            "temperature": {"value": 78, "unit": "degC"},
+            "pressure": {"value": 70, "unit": "kPa"},
+            "phase": "liquid"
+          }
+        }
+      },
+      {
+        "id": "flash",
+        "type": "flash",
+        "parameters": {
+          "outlet_pressure": {"value": 70, "unit": "kPa"},
+          "outlet_temperature": {"value": 78, "unit": "degC"}
+        }
+      },
+      {"id": "vapor_product", "type": "sink", "parameters": {}},
+      {"id": "liquid_product", "type": "sink", "parameters": {}}
+    ],
+    "connections": [
+      {"id": "feed_stream", "source": {"unit": "feed", "port": "out"}, "target": {"unit": "flash", "port": "in"}},
+      {"id": "vapor_stream", "source": {"unit": "flash", "port": "vapor"}, "target": {"unit": "vapor_product", "port": "in"}},
+      {"id": "liquid_stream", "source": {"unit": "flash", "port": "liquid"}, "target": {"unit": "liquid_product", "port": "in"}}
+    ]
+  }
+}
