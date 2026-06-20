@@ -355,9 +355,7 @@ serializable model provide the stable foundation the UI needs.
 
 ## 12. Decisions needed before implementation
 
-- Project license: Apache-2.0 is a strong default for permissive reuse with an
-  explicit patent grant; GPL-3.0 is appropriate if derivative openness is a
-  firm requirement.
+- Project license: MIT, adopted for simple permissive reuse.
 - Deployment target: public hosted service, self-hosted classroom server, local
   desktop package, or a combination.
 - First curriculum target: introductory balances, thermodynamics, or process

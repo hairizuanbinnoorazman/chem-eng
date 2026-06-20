@@ -49,3 +49,7 @@ decisions are recorded in [`docs/adr`](docs/adr).
 
 The broader roadmap and research are in [`PROJECT_PLAN.md`](PROJECT_PLAN.md).
 
+## License
+
+OpenPlant is available under the [MIT License](LICENSE).
+

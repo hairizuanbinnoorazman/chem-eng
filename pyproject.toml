@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "An inspectable chemical process simulator for education"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "License decision pending" }
+license = "MIT"
 authors = [{ name = "OpenPlant contributors" }]
 dependencies = []
 
