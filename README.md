@@ -12,12 +12,13 @@ non-reactive material balances on acyclic flowsheets.
 - Directed flowsheet validation and topological execution
 - Unit and flowsheet degrees-of-freedom reporting
 - Component and total-molar-flow conservation diagnostics
+- Ideal-gas and incompressible-liquid enthalpy models with provenance
+- Energy balances for mixers, heaters/coolers, pumps, and valves
 - Structured warnings and solver errors
 - Five golden examples and a dependency-free test suite
 
-Temperature, pressure, phases, properties, and energy balances are deliberately
-not calculated yet. Temperature and pressure may be carried as optional stream
-metadata only when they remain unambiguous.
+Phase 2 adds constant-heat-capacity ideal properties and energy balances. Phase
+equilibrium remains outside the current implementation.
 
 ## Run
 

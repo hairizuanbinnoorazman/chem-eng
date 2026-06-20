@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "name": "Water heater and pump",
+  "components": [{"id": "water", "name": "Water", "formula": "H2O"}],
+  "flowsheet": {
+    "units": [
+      {
+        "id": "feed",
+        "type": "source",
+        "parameters": {
+          "state": {
+            "molar_flow": {"value": 10, "unit": "mol/s"},
+            "mole_fractions": {"water": 1.0},
+            "temperature": {"value": 25, "unit": "degC"},
+            "pressure": {"value": 1, "unit": "bar"},
+            "phase": "liquid"
+          }
+        }
+      },
+      {
+        "id": "heater",
+        "type": "heater",
+        "parameters": {"outlet_temperature": {"value": 75, "unit": "degC"}}
+      },
+      {
+        "id": "pump",
+        "type": "pump",
+        "parameters": {
+          "outlet_pressure": {"value": 5, "unit": "bar"},
+          "efficiency": 0.8
+        }
+      },
+      {"id": "product", "type": "sink", "parameters": {}}
+    ],
+    "connections": [
+      {"id": "feed_stream", "source": {"unit": "feed", "port": "out"}, "target": {"unit": "heater", "port": "in"}},
+      {"id": "heated_stream", "source": {"unit": "heater", "port": "out"}, "target": {"unit": "pump", "port": "in"}},
+      {"id": "product_stream", "source": {"unit": "pump", "port": "out"}, "target": {"unit": "product", "port": "in"}}
+    ]
+  }
+}

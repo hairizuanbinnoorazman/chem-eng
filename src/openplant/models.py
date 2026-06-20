@@ -7,7 +7,7 @@ from math import isclose, isfinite
 from typing import Any
 
 from openplant.errors import ValidationError
-from openplant.units import molar_flow_to_si, pressure_to_si, temperature_to_si
+from openplant.units import energy_per_mole_to_si, molar_flow_to_si, pressure_to_si, temperature_to_si
 
 SCHEMA_VERSION = "1.0"
 FRACTION_TOLERANCE = 1e-10
@@ -20,6 +20,7 @@ class ChemicalComponent:
     formula: str | None = None
     inchi_key: str | None = None
     cas_number: str | None = None
+    ideal_properties: dict[str, Any] | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ChemicalComponent:
@@ -31,6 +32,7 @@ class ChemicalComponent:
             formula=_optional_string(data, "formula"),
             inchi_key=_optional_string(data, "inchi_key"),
             cas_number=_optional_string(data, "cas_number"),
+            ideal_properties=_optional_mapping(data, "ideal_properties"),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -41,6 +43,7 @@ class ChemicalComponent:
                 "formula": self.formula,
                 "inchi_key": self.inchi_key,
                 "cas_number": self.cas_number,
+                "ideal_properties": self.ideal_properties,
             }
         )
 
@@ -53,6 +56,9 @@ class MaterialState:
     mole_fractions: dict[str, float]
     temperature: float | None = None
     pressure: float | None = None
+    phase: str | None = None
+    vapor_fraction: float | None = None
+    molar_enthalpy: float | None = None
 
     def __post_init__(self) -> None:
         if not isfinite(self.molar_flow) or self.molar_flow < 0:
@@ -95,6 +101,26 @@ class MaterialState:
                 "Pressure must be finite and greater than zero pascal",
                 {"pressure": self.pressure},
             )
+        if self.phase not in {None, "liquid", "gas", "vapor", "two-phase"}:
+            raise ValidationError(
+                "INVALID_PHASE", "Unsupported phase label", {"phase": self.phase}
+            )
+        if self.vapor_fraction is not None and (
+            not isfinite(self.vapor_fraction)
+            or self.vapor_fraction < 0
+            or self.vapor_fraction > 1
+        ):
+            raise ValidationError(
+                "INVALID_VAPOR_FRACTION",
+                "Vapor fraction must be between zero and one",
+                {"vapor_fraction": self.vapor_fraction},
+            )
+        if self.molar_enthalpy is not None and not isfinite(self.molar_enthalpy):
+            raise ValidationError(
+                "INVALID_ENTHALPY",
+                "Molar enthalpy must be finite",
+                {"molar_enthalpy": self.molar_enthalpy},
+            )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> MaterialState:
@@ -113,6 +139,11 @@ class MaterialState:
             },
             temperature=temperature,
             pressure=pressure,
+            phase=_optional_string(data, "phase"),
+            vapor_fraction=_optional_number(data, "vapor_fraction"),
+            molar_enthalpy=_optional_quantity(
+                data, "molar_enthalpy", energy_per_mole_to_si
+            ),
         )
 
     @property
@@ -128,6 +159,32 @@ class MaterialState:
             mole_fractions=dict(self.mole_fractions),
             temperature=self.temperature,
             pressure=self.pressure,
+            phase=self.phase,
+            vapor_fraction=self.vapor_fraction,
+            molar_enthalpy=self.molar_enthalpy,
+        )
+
+    def with_thermodynamics(
+        self,
+        *,
+        temperature: float | None = None,
+        pressure: float | None = None,
+        phase: str | None = None,
+        vapor_fraction: float | None = None,
+        molar_enthalpy: float | None = None,
+    ) -> MaterialState:
+        return MaterialState(
+            molar_flow=self.molar_flow,
+            mole_fractions=dict(self.mole_fractions),
+            temperature=self.temperature if temperature is None else temperature,
+            pressure=self.pressure if pressure is None else pressure,
+            phase=self.phase if phase is None else phase,
+            vapor_fraction=(
+                self.vapor_fraction if vapor_fraction is None else vapor_fraction
+            ),
+            molar_enthalpy=(
+                self.molar_enthalpy if molar_enthalpy is None else molar_enthalpy
+            ),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -139,6 +196,14 @@ class MaterialState:
             result["temperature"] = {"value": self.temperature, "unit": "K"}
         if self.pressure is not None:
             result["pressure"] = {"value": self.pressure, "unit": "Pa"}
+        if self.phase is not None:
+            result["phase"] = self.phase
+        if self.vapor_fraction is not None:
+            result["vapor_fraction"] = self.vapor_fraction
+        if self.molar_enthalpy is not None:
+            result["molar_enthalpy"] = {
+                "value": self.molar_enthalpy, "unit": "J/mol"
+            }
         return result
 
 
@@ -264,6 +329,13 @@ def _required_mapping(data: dict[str, Any], key: str) -> dict[str, Any]:
     return value
 
 
+def _optional_mapping(data: dict[str, Any], key: str) -> dict[str, Any] | None:
+    value = data.get(key)
+    if value is None:
+        return None
+    return _required_mapping(data, key)
+
+
 def _required_list(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
     value = data.get(key)
     if not isinstance(value, list) or not all(
@@ -303,6 +375,17 @@ def _optional_string(data: dict[str, Any], key: str) -> str | None:
 
 def _required_number(data: dict[str, Any], key: str) -> float:
     value = data.get(key)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise ValidationError(
+            "INVALID_FIELD", f"{key!r} must be a number", {"field": key}
+        )
+    return float(value)
+
+
+def _optional_number(data: dict[str, Any], key: str) -> float | None:
+    value = data.get(key)
+    if value is None:
+        return None
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise ValidationError(
             "INVALID_FIELD", f"{key!r} must be a number", {"field": key}

@@ -9,11 +9,13 @@ from openplant.models import (
     UnitDefinition,
 )
 from openplant.solver import SimulationSolver, SolveResult
+from openplant.thermo import IdealThermodynamicPackage
 
 __all__ = [
     "ChemicalComponent",
     "Connection",
     "Flowsheet",
+    "IdealThermodynamicPackage",
     "MaterialState",
     "Project",
     "SimulationSolver",

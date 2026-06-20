@@ -8,6 +8,7 @@ from typing import Any
 from openplant.errors import DegreesOfFreedomError, SimulationError, ValidationError
 from openplant.models import Connection, MaterialState, Project, UnitDefinition
 from openplant.operations import OperationWarning, operation_for
+from openplant.thermo import IdealThermodynamicPackage
 
 RELATIVE_TOLERANCE = 1e-8
 ABSOLUTE_TOLERANCE = 1e-10
@@ -50,6 +51,7 @@ class SolveResult:
     residuals: tuple[Residual, ...]
     warnings: tuple[OperationWarning, ...]
     execution_order: tuple[str, ...]
+    unit_calculations: dict[str, dict[str, Any]]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -62,6 +64,7 @@ class SolveResult:
             "residuals": [residual.to_dict() for residual in self.residuals],
             "warnings": [warning.to_dict() for warning in self.warnings],
             "execution_order": list(self.execution_order),
+            "unit_calculations": self.unit_calculations,
         }
 
 
@@ -93,9 +96,11 @@ class SimulationSolver:
             )
 
         order = self._topological_order(units, project.flowsheet.connections)
+        thermo = IdealThermodynamicPackage(project.components)
         streams: dict[str, MaterialState] = {}
         residuals: list[Residual] = []
         warnings: list[OperationWarning] = []
+        unit_calculations: dict[str, dict[str, Any]] = {}
 
         for unit_id in order:
             definition = units[unit_id]
@@ -104,8 +109,10 @@ class SimulationSolver:
                 connection.target_port: streams[connection.id]
                 for connection in incoming[unit_id]
             }
-            result = operation.solve(definition, inputs)
+            result = operation.solve(definition, inputs, thermo)
             warnings.extend(result.warnings)
+            if result.calculations:
+                unit_calculations[unit_id] = result.calculations
 
             for connection in outgoing[unit_id]:
                 try:
@@ -132,6 +139,11 @@ class SimulationSolver:
             residuals.extend(
                 self._material_residuals(unit_id, inputs, unit_outputs)
             )
+            residuals.extend(
+                self._energy_residuals(
+                    unit_id, inputs, unit_outputs, result.calculations, thermo
+                )
+            )
 
         passed = all(residual.passed for residual in residuals)
         return SolveResult(
@@ -141,6 +153,7 @@ class SimulationSolver:
             residuals=tuple(residuals),
             warnings=tuple(warnings),
             execution_order=tuple(order),
+            unit_calculations=unit_calculations,
         )
 
     def try_solve(self, project: Project) -> dict[str, Any]:
@@ -300,6 +313,34 @@ class SimulationSolver:
                 {"remaining_units": sorted(set(units) - set(order))},
             )
         return order
+
+    def _energy_residuals(
+        self,
+        unit_id: str,
+        inputs: dict[str, MaterialState],
+        outputs: dict[str, MaterialState],
+        calculations: dict[str, Any],
+        thermo: IdealThermodynamicPackage,
+    ) -> list[Residual]:
+        if not inputs or not outputs or "energy_transfer" not in calculations:
+            return []
+        try:
+            input_rate = sum(
+                state.molar_flow * thermo.molar_enthalpy(state)
+                for state in inputs.values()
+            )
+            output_rate = sum(
+                state.molar_flow * thermo.molar_enthalpy(state)
+                for state in outputs.values()
+            )
+        except ValidationError as error:
+            if error.code in {"MISSING_TEMPERATURE", "MISSING_PROPERTY_DATA"}:
+                return []
+            raise
+        transfer = float(calculations["energy_transfer"]["value"])
+        return [
+            _residual(unit_id, "energy", None, input_rate + transfer, output_rate)
+        ]
 
     def _material_residuals(
         self,

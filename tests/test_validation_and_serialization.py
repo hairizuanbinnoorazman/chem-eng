@@ -86,7 +86,7 @@ class ValidationAndSerializationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "RECYCLE_NOT_SUPPORTED"):
             SimulationSolver().solve(Project.from_dict(data))
 
-    def test_differing_mixer_temperatures_are_not_falsely_calculated(self) -> None:
+    def test_differing_mixer_temperatures_use_energy_balance(self) -> None:
         data = load_project(ROOT / "examples" / "two_feed_split.json").to_dict()
         ethanol_feed = next(
             unit
@@ -98,11 +98,14 @@ class ValidationAndSerializationTests(unittest.TestCase):
             "unit": "degC",
         }
         result = SimulationSolver().solve(Project.from_dict(data))
-        self.assertIsNone(result.streams["mixed_stream"].temperature)
-        self.assertIn(
-            "INTENSIVE_PROPERTY_NOT_CALCULATED",
-            {warning.code for warning in result.warnings},
-        )
+        mixed = result.streams["mixed_stream"]
+        self.assertIsNotNone(mixed.temperature)
+        self.assertAlmostEqual(mixed.temperature or 0.0, 313.1081749)
+        energy_residuals = [
+            item for item in result.residuals if item.quantity == "energy"
+        ]
+        self.assertTrue(energy_residuals)
+        self.assertTrue(all(item.passed for item in energy_residuals))
 
 
 if __name__ == "__main__":
