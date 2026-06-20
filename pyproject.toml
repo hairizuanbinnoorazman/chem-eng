@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openplant"
+version = "0.1.0"
+description = "An inspectable chemical process simulator for education"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "License decision pending" }
+authors = [{ name = "OpenPlant contributors" }]
+dependencies = []
+
+[project.scripts]
+openplant = "openplant.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/openplant"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["openplant"]
+

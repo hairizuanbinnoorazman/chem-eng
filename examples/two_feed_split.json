@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0",
+  "name": "Two-feed mixer and splitter",
+  "components": [
+    {
+      "id": "water",
+      "name": "Water",
+      "formula": "H2O",
+      "inchi_key": "XLYOFNOQVPJJNP-UHFFFAOYSA-N",
+      "cas_number": "7732-18-5"
+    },
+    {
+      "id": "ethanol",
+      "name": "Ethanol",
+      "formula": "C2H6O",
+      "inchi_key": "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
+      "cas_number": "64-17-5"
+    }
+  ],
+  "flowsheet": {
+    "units": [
+      {
+        "id": "water_feed",
+        "type": "source",
+        "parameters": {
+          "state": {
+            "molar_flow": {
+              "value": 36,
+              "unit": "kmol/h"
+            },
+            "mole_fractions": {
+              "water": 1.0
+            },
+            "temperature": {
+              "value": 25,
+              "unit": "degC"
+            },
+            "pressure": {
+              "value": 1,
+              "unit": "bar"
+            }
+          }
+        }
+      },
+      {
+        "id": "ethanol_feed",
+        "type": "source",
+        "parameters": {
+          "state": {
+            "molar_flow": {
+              "value": 18,
+              "unit": "kmol/h"
+            },
+            "mole_fractions": {
+              "ethanol": 1.0
+            },
+            "temperature": {
+              "value": 25,
+              "unit": "degC"
+            },
+            "pressure": {
+              "value": 1,
+              "unit": "bar"
+            }
+          }
+        }
+      },
+      {
+        "id": "mixer",
+        "type": "mixer",
+        "parameters": {
+          "inlet_count": 2
+        }
+      },
+      {
+        "id": "splitter",
+        "type": "splitter",
+        "parameters": {
+          "outlet_count": 2,
+          "split_fractions": [
+            0.25
+          ]
+        }
+      },
+      {
+        "id": "product_a",
+        "type": "sink",
+        "parameters": {}
+      },
+      {
+        "id": "product_b",
+        "type": "sink",
+        "parameters": {}
+      }
+    ],
+    "connections": [
+      {
+        "id": "water_to_mixer",
+        "source": {
+          "unit": "water_feed",
+          "port": "out"
+        },
+        "target": {
+          "unit": "mixer",
+          "port": "in_1"
+        }
+      },
+      {
+        "id": "ethanol_to_mixer",
+        "source": {
+          "unit": "ethanol_feed",
+          "port": "out"
+        },
+        "target": {
+          "unit": "mixer",
+          "port": "in_2"
+        }
+      },
+      {
+        "id": "mixed_stream",
+        "source": {
+          "unit": "mixer",
+          "port": "out"
+        },
+        "target": {
+          "unit": "splitter",
+          "port": "in"
+        }
+      },
+      {
+        "id": "product_a_stream",
+        "source": {
+          "unit": "splitter",
+          "port": "out_1"
+        },
+        "target": {
+          "unit": "product_a",
+          "port": "in"
+        }
+      },
+      {
+        "id": "product_b_stream",
+        "source": {
+          "unit": "splitter",
+          "port": "out_2"
+        },
+        "target": {
+          "unit": "product_b",
+          "port": "in"
+        }
+      }
+    ]
+  }
+}
+

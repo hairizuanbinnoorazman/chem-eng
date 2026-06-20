@@ -1,0 +1,51 @@
+# OpenPlant
+
+OpenPlant is an open chemical-process simulator intended for teaching. The
+current implementation is the first calculation-engine slice: steady-state,
+non-reactive material balances on acyclic flowsheets.
+
+## Implemented
+
+- Versioned JSON project format
+- Chemical components and molar material states
+- Source, mixer, splitter, and sink unit operations
+- Directed flowsheet validation and topological execution
+- Unit and flowsheet degrees-of-freedom reporting
+- Component and total-molar-flow conservation diagnostics
+- Structured warnings and solver errors
+- Five golden examples and a dependency-free test suite
+
+Temperature, pressure, phases, properties, and energy balances are deliberately
+not calculated yet. Temperature and pressure may be carried as optional stream
+metadata only when they remain unambiguous.
+
+## Run
+
+No third-party runtime dependencies are required.
+
+```bash
+PYTHONPATH=src python3 -m openplant examples/two_feed_split.json
+```
+
+Run the tests:
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+The command prints a JSON solve result containing stream states, degrees of
+freedom, residuals, warnings, and execution order.
+
+## Project format
+
+Projects use `schema_version: "1.0"` and are validated when loaded. See
+[`examples/two_feed_split.json`](examples/two_feed_split.json).
+
+## Design
+
+The calculation core has no API, database, or user-interface dependencies.
+Those layers will consume the versioned project and result schemas. Architectural
+decisions are recorded in [`docs/adr`](docs/adr).
+
+The broader roadmap and research are in [`PROJECT_PLAN.md`](PROJECT_PLAN.md).
+
