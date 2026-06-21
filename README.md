@@ -1,8 +1,8 @@
 # OpenPlant
 
-OpenPlant is an open chemical-process simulator intended for teaching. The
-current implementation is the first calculation-engine slice: steady-state,
-non-reactive material balances on acyclic flowsheets.
+OpenPlant is an open chemical-process simulator intended for teaching. It now
+includes a tested calculation engine, versioned FastAPI service, SQLite project
+store, and React/TypeScript flowsheet workspace.
 
 ## Implemented
 
@@ -17,23 +17,48 @@ non-reactive material balances on acyclic flowsheets.
 - Raoult-law bubble/dew, TP and PH flash, and a two-phase separator
 - Limited Peng–Robinson vapor compressibility for light compounds
 - Structured warnings and solver errors
-- Five golden examples and a dependency-free test suite
+- Golden material, energy, flash, API, and browser regression tests
+- Local-first FastAPI/SQLite service and React flowsheet editor
 
-Phase 3 adds bounded phase-equilibrium calculations with structured convergence
-reports. The built-in methods remain educational and have explicit support limits.
+The browser application supports project and example selection, drag-and-connect
+editing, unit forms, save/load/export, guided tutorial steps, equations, solver
+diagnostics, and result tables. Built-in property methods remain educational and
+have explicit support limits.
 
-## Run
+## Run the full application
 
-No third-party runtime dependencies are required.
+Install Python and web dependencies:
+
+```bash
+uv venv .venv
+uv pip install --python .venv/bin/python -e '.[test]'
+npm install --prefix web
+```
+
+Build the browser client and start the local API/app:
+
+```bash
+npm run build --prefix web
+.venv/bin/openplant-api
+```
+
+Open `http://127.0.0.1:8000`. Projects are stored locally in
+`.openplant/openplant.db`; set `OPENPLANT_DB_PATH` to override it.
+
+For client development, run `npm run dev --prefix web` alongside the API.
+
+## Run the CLI
 
 ```bash
 PYTHONPATH=src python3 -m openplant examples/two_feed_split.json
 ```
 
-Run the tests:
+Run all tests and the production build:
 
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
+npm test --prefix web
+npm run build --prefix web
 ```
 
 The command prints a JSON solve result containing stream states, degrees of

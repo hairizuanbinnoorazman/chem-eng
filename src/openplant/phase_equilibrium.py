@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import exp, log, sqrt
-from typing import Iterable
 
 from openplant.errors import ValidationError
-from openplant.models import ChemicalComponent, MaterialState
-from openplant.thermo import IdealThermodynamicPackage, REFERENCE_TEMPERATURE
+from openplant.models import MaterialState
+from openplant.thermo import IdealThermodynamicPackage
 
 R = 8.31446261815324
 MMHG_TO_PA = 133.32236842105263

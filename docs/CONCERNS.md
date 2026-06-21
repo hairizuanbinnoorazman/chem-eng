@@ -1,49 +1,43 @@
 # Deferred concerns and ticket candidates
 
-These items are intentionally outside the implemented material-balance slice.
-They should become tracked tickets before their dependent phases begin.
+These items remain outside the implemented Phase 0–4 slice. They should become
+tracked tickets before dependent features broaden the validated support set.
 
 ## Product and legal
 
-1. **Create a dependency/data license register.** Review redistribution rights
-   for every bundled property value and correlation. NIST SRD data must not be
-   bulk-copied without a licensing determination.
-2. **Choose the initial curriculum and component set.** The first 20 compounds
-   should follow actual course exercises rather than an arbitrary broad list.
+1. **Choose the expanded curriculum and component set.** The eventual 20-compound
+   catalog should follow actual course exercises rather than an arbitrary broad
+   list.
 
 ## Engineering
 
-3. **Replace the small unit adapter with Pint.** Preserve the current SI domain
-   boundary and add mass-flow/composition bases.
-4. **Add formal JSON Schema/Pydantic models.** Generate client types and API
-   documentation from one contract.
-5. **Define disconnected-product semantics.** The first solver requires every
-   material port to be connected. A UI may need intentionally unconnected draft
-   flowsheets before solve time.
-6. **Improve degrees-of-freedom analysis.** The current report covers explicit
-   unit specifications. Energy balances, phase equilibrium, reactions, and
-   equation rank require equation/variable-level analysis.
-7. **Implement recycle solving.** Add tear-stream selection, convergence
+2. **Replace the small unit adapter with Pint.** Pint is an installed dependency,
+   but the explicit adapter remains in place to preserve the current SI domain
+   boundary. Add mass-flow and composition bases during the migration.
+3. **Define disconnected-product semantics.** The solver requires every material
+   port to be connected. The editor permits draft units, but solve-time guidance
+   for intentionally incomplete flowsheets can be more specific.
+4. **Improve degrees-of-freedom analysis.** The current report covers explicit
+   unit specifications. Equation-rank analysis is still needed as models grow.
+5. **Implement recycle solving.** Add tear-stream selection, convergence
    criteria, Wegstein acceleration, iteration traces, and failure diagnostics.
-8. **Add thermodynamic state and energy balances.** Mixer temperature is not
-   inferred when inlet temperatures differ; this is deliberately reported
-   rather than approximated.
-9. **Add mass basis and molecular-weight data.** The current kernel is molar
-    only and does not yet load the curated chemical catalog.
-10. **Add property-based/fuzz testing.** Generate random normalized
-    compositions and flowsheets to check conservation and serialization.
-11. **Add API, database, and web editor.** Keep these as consumers of the core
-    rather than importing framework types into it.
+6. **Add mass basis and a larger molecular-weight catalog.** The kernel remains
+   molar-first and only the curated teaching property set carries molecular data.
+7. **Add property-based/fuzz testing.** Generate random normalized compositions
+   and flowsheets to check conservation and serialization.
+8. **Persist editor layout.** Node positions are currently a browser concern and
+   are not part of project schema 1.0.
 
 ## Numerical quality
 
-12. **Build independently reviewed reference cases.** Current golden cases
-    exercise software conservation logic; they are not yet a reviewed
-    thermodynamics validation suite.
-13. **Define tolerance policy by calculation type.** Material balances have
-    initial tolerances; flash and energy calculations need separate,
-    scale-aware criteria.
-14. **Add source/sink boundary balance reporting.** Internal units report
-    conservation residuals. A separate overall-flowsheet boundary report will
-    be more useful for students.
-
+9. **Build independently reviewed reference cases.** Current golden cases
+   exercise software conservation and selected textbook-scale calculations; they
+   are not yet a formally reviewed thermodynamics validation suite.
+10. **Define tolerance policy by calculation type.** Material, flash, and energy
+    calculations need a published scale-aware policy beyond current constants.
+11. **Add source/sink boundary balance reporting.** Internal units report
+    conservation residuals. A separate overall-flowsheet boundary report will be
+    more useful for students.
+12. **Broaden Peng–Robinson validation.** Mixture fugacity flash, binary
+    interaction parameters, liquid roots, and near-critical cases remain outside
+    the supported implementation.

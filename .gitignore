@@ -6,6 +6,13 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv/
+.openplant/
+web/node_modules/
+web/dist/
 build/
 dist/
 
+
+*.tsbuildinfo
+web/vite.config.js
+web/vite.config.d.ts
