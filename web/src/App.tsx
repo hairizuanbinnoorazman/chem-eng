@@ -4,17 +4,20 @@ import {
   Controls,
   MiniMap,
   ReactFlow,
+  applyEdgeChanges,
   applyNodeChanges,
   type Connection as FlowConnection,
   type Edge,
-  type Node,
+  type EdgeChange,
   type NodeChange,
+  type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
 import {api} from './api'
-import {connectUnits, emptyProject, unitDefaults} from './flowsheet'
+import {connectUnits, emptyProject, inletPorts, outletPorts, unitDefaults} from './flowsheet'
 import type {Project, ProjectSummary, SolveResult, UnitDefinition} from './types'
+import UnitNode, {type UnitFlowNode} from './UnitNode'
 
 const unitTypes = ['source', 'mixer', 'splitter', 'heater', 'pump', 'valve', 'flash', 'sink']
 const equations: Record<string, string[]> = {
@@ -28,23 +31,61 @@ const equations: Record<string, string[]> = {
   sink: ['Product boundary; no constitutive equation.'],
 }
 
-type FlowNode = Node<{label: string; unitType: string}>
+type FlowNode = UnitFlowNode
+const nodeTypes: NodeTypes = {unit: UnitNode}
 
 function nodesFor(project: Project): FlowNode[] {
-  return project.flowsheet.units.map((unit, index) => ({
-    id: unit.id,
-    position: {x: 70 + (index % 4) * 210, y: 70 + Math.floor(index / 4) * 150},
-    data: {label: unit.id, unitType: unit.type},
-    className: `unit-node unit-${unit.type}`,
-  }))
+  const depths = new Map(project.flowsheet.units.map((unit) => [unit.id, 0]))
+  for (let pass = 0; pass < project.flowsheet.units.length; pass += 1) {
+    for (const connection of project.flowsheet.connections) {
+      const sourceDepth = depths.get(connection.source.unit) ?? 0
+      const targetDepth = depths.get(connection.target.unit) ?? 0
+      depths.set(connection.target.unit, Math.max(targetDepth, sourceDepth + 1))
+    }
+  }
+  const columns = new Map<number, UnitDefinition[]>()
+  for (const unit of project.flowsheet.units) {
+    const depth = depths.get(unit.id) ?? 0
+    columns.set(depth, [...(columns.get(depth) ?? []), unit])
+  }
+
+  return project.flowsheet.units.map((unit) => {
+    const depth = depths.get(unit.id) ?? 0
+    const column = columns.get(depth) ?? [unit]
+    const row = column.findIndex((item) => item.id === unit.id)
+    const connectedInlets = project.flowsheet.connections
+      .filter((connection) => connection.target.unit === unit.id)
+      .map((connection) => connection.target.port)
+    const connectedOutlets = project.flowsheet.connections
+      .filter((connection) => connection.source.unit === unit.id)
+      .map((connection) => connection.source.port)
+    return {
+      id: unit.id,
+      type: 'unit',
+      position: {
+        x: 70 + depth * 270,
+        y: 240 + (row - (column.length - 1) / 2) * 180,
+      },
+      data: {
+        label: unit.id,
+        unitType: unit.type,
+        inletPorts: inletPorts(unit),
+        outletPorts: outletPorts(unit),
+        connectedInlets,
+        connectedOutlets,
+      },
+    }
+  })
 }
 
 function edgesFor(project: Project): Edge[] {
   return project.flowsheet.connections.map((connection) => ({
     id: connection.id,
     source: connection.source.unit,
+    sourceHandle: connection.source.port,
     target: connection.target.unit,
-    label: connection.id,
+    targetHandle: connection.target.port,
+    label: `${connection.source.port} → ${connection.target.port}`,
     animated: true,
   }))
 }
@@ -102,11 +143,59 @@ export default function App() {
     [],
   )
 
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange[]) => setEdges((current) => applyEdgeChanges(changes, current)),
+    [],
+  )
+
   const onConnect = useCallback((connection: FlowConnection) => {
     if (!connection.source || !connection.target) return
-    const next = connectUnits(project, connection.source, connection.target)
+    try {
+      const next = connectUnits(
+        project,
+        connection.source,
+        connection.target,
+        connection.sourceHandle,
+        connection.targetHandle,
+      )
+      setProject(next)
+      setNodes((current) => {
+        const positions = new Map(current.map((node) => [node.id, node.position]))
+        return nodesFor(next).map((node) => ({
+          ...node,
+          position: positions.get(node.id) ?? node.position,
+        }))
+      })
+      setEdges(edgesFor(next))
+      setResult(null)
+      setError(null)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught))
+    }
+  }, [project])
+
+  const onEdgesDelete = useCallback((deletedEdges: Edge[]) => {
+    const deletedIds = new Set(deletedEdges.map((edge) => edge.id))
+    const next = {
+      ...project,
+      flowsheet: {
+        ...project.flowsheet,
+        connections: project.flowsheet.connections.filter(
+          (connection) => !deletedIds.has(connection.id),
+        ),
+      },
+    }
     setProject(next)
+    setNodes((current) => {
+      const positions = new Map(current.map((node) => [node.id, node.position]))
+      return nodesFor(next).map((node) => ({
+        ...node,
+        position: positions.get(node.id) ?? node.position,
+      }))
+    })
     setEdges(edgesFor(next))
+    setResult(null)
+    setError(null)
   }, [project])
 
   async function perform(action: () => Promise<void>) {
@@ -299,7 +388,10 @@ export default function App() {
         <ReactFlow
           nodes={nodes}
           edges={edges}
+          nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onEdgesDelete={onEdgesDelete}
           onConnect={onConnect}
           onNodeClick={(_, node) => setSelectedUnitId(node.id)}
           fitView

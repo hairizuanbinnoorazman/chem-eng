@@ -88,12 +88,41 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; margin: 
 .component-list span { font-family: 'DM Mono'; color: #49675b; min-width: 34px; }
 .workspace { grid-area: workspace; position: relative; background: #edf2ee; }
 .canvas-status { position: absolute; left: 14px; bottom: 14px; z-index: 5; display: flex; gap: 12px; padding: 7px 10px; background: rgba(248,250,247,.94); border: 1px solid var(--line); border-radius: 6px; font: 10px 'DM Mono'; }
-.react-flow__node-default, .unit-node { min-width: 128px; border: 2px solid #477065 !important; border-radius: 8px !important; background: #fafffc !important; box-shadow: 0 5px 0 rgba(27,65,54,.14) !important; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.react-flow__node-unit { min-width: 180px; border: 0; background: transparent; font-size: 12px; }
+.unit-card {
+  position: relative;
+  min-width: 180px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding: 18px 30px;
+  border: 2px solid #477065;
+  border-radius: 8px;
+  background: #fafffc;
+  box-shadow: 0 5px 0 rgba(27,65,54,.14);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
 .react-flow__node.selected { box-shadow: 0 0 0 4px rgba(230,111,62,.25), 0 5px 0 rgba(27,65,54,.14) !important; border-color: var(--orange) !important; }
-.unit-heater, .unit-flash { background: #fff1eb !important; border-color: #be6040 !important; }
-.unit-pump, .unit-valve { background: #eef5ff !important; border-color: #58789e !important; }
-.unit-source, .unit-sink { border-radius: 24px !important; }
+.react-flow__node.selected .unit-card { box-shadow: 0 0 0 4px rgba(230,111,62,.25), 0 5px 0 rgba(27,65,54,.14); border-color: var(--orange); }
+.unit-card.unit-heater, .unit-card.unit-flash { background: #fff1eb; border-color: #be6040; }
+.unit-card.unit-pump, .unit-card.unit-valve { background: #eef5ff; border-color: #58789e; }
+.unit-card.unit-source, .unit-card.unit-sink { border-radius: 30px; }
+.unit-kind { color: #61746b; font: 500 9px 'DM Mono'; letter-spacing: .12em; }
+.port-label { position: absolute; display: flex; align-items: center; gap: 5px; transform: translateY(-50%); color: #52675d; font: 500 8px 'DM Mono'; text-transform: none; letter-spacing: 0; }
+.port-label-in { left: -4px; flex-direction: row; }
+.port-label-out { right: -4px; flex-direction: row; }
+.port-label-in span { transform: translateX(13px); }
+.port-label-out span { transform: translateX(-13px); }
+.port-label .react-flow__handle { position: relative; inset: auto; transform: none; width: 11px; height: 11px; border: 2px solid #fff; background: #668579; box-shadow: 0 0 0 1px #34584c; }
+.port-label .react-flow__handle:hover { width: 15px; height: 15px; background: var(--orange); }
+.port-label .react-flow__handle.port-connected { background: var(--orange); box-shadow: 0 0 0 1px #a94729; }
 .react-flow__edge-text { font-size: 9px; font-family: 'DM Mono'; }
+.react-flow__edge.selected path { stroke: var(--orange); stroke-width: 3; }
 .unit-summary { display: grid; grid-template-columns: 60px 1fr; gap: 4px 8px; font-size: 12px; }
 .unit-summary dt { color: #687a71; }
 .unit-summary dd { margin: 0; font-family: 'DM Mono'; }
