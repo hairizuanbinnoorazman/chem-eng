@@ -43,6 +43,18 @@ class PhaseEquilibriumTests(unittest.TestCase):
         )
         self.assertTrue(result.report.converged)
 
+    def test_equilibrium_state_overrides_inconsistent_declared_phase(self) -> None:
+        hot_feed = MaterialState(
+            molar_flow=1.0,
+            mole_fractions={"water": 1.0},
+            temperature=373.15,
+            pressure=70_000.0,
+            phase="liquid",
+        )
+        equilibrium = self.package.equilibrium_state(hot_feed)
+        self.assertEqual(equilibrium.phase, "vapor")
+        self.assertEqual(equilibrium.vapor_fraction, 1.0)
+
     def test_ph_flash_recovers_tp_flash_temperature(self) -> None:
         tp = self.package.tp_flash(self.feed, 351.15, 70_000.0)
         target = (
@@ -118,6 +130,12 @@ class PhaseEquilibriumTests(unittest.TestCase):
         )
         result = SimulationSolver().solve(project)
         self.assertEqual(result.status, "solved")
+        self.assertEqual(result.streams["feed_stream"].phase, "two-phase")
+        self.assertAlmostEqual(
+            result.streams["feed_stream"].vapor_fraction or 0.0,
+            0.15897127,
+            places=6,
+        )
         self.assertTrue(result.unit_calculations["flash"]["convergence"]["converged"])
         self.assertTrue(all(item.passed for item in result.residuals))
 

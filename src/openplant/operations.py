@@ -87,6 +87,19 @@ class SourceOperation:
                 {"unit_id": definition.id, "missing": ["state"]},
             )
         state = MaterialState.from_dict(state_data)
+        if (
+            isinstance(thermo, RaoultLawPackage)
+            and state.temperature is not None
+            and state.pressure is not None
+        ):
+            try:
+                state = thermo.equilibrium_state(state)
+            except ValidationError as error:
+                # Older/custom projects may use a phase model outside the
+                # built-in Raoult package. Explicit phase remains the fallback
+                # only when automatic property data are unavailable.
+                if error.code not in {"MISSING_VAPOR_PRESSURE", "NO_SHARED_PROPERTY_RANGE"} or state.phase is None:
+                    raise
         if state.temperature is not None and state.molar_enthalpy is None:
             try:
                 state = state.with_thermodynamics(molar_enthalpy=thermo.molar_enthalpy(state))

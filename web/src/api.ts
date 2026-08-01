@@ -1,4 +1,10 @@
-import type {Project, ProjectSummary, SolveResult, StoredProject} from './types'
+import type {Component, FeedEvaluation, Project, ProjectSummary, SolveResult, StoredProject} from './types'
+
+export class ApiError extends Error {
+  constructor(message: string, readonly code?: string, readonly context?: Record<string, unknown>) {
+    super(message)
+  }
+}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -9,7 +15,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     const body = await response.json().catch(() => ({detail: response.statusText}))
     const detail = body.detail
     const message = typeof detail === 'string' ? detail : detail?.message ?? JSON.stringify(detail)
-    throw new Error(message)
+    throw new ApiError(message, typeof detail === 'object' ? detail?.code : undefined, typeof detail === 'object' ? detail?.context : undefined)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
@@ -28,5 +34,8 @@ export const api = {
   }),
   solve: (project: Project) => request<SolveResult>('/api/v1/solve', {
     method: 'POST', body: JSON.stringify({project}),
+  }),
+  evaluateFeed: (components: Component[], state: Record<string, unknown>) => request<FeedEvaluation>('/api/v1/feed/evaluate', {
+    method: 'POST', body: JSON.stringify({components, state}),
   }),
 }

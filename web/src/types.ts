@@ -45,6 +45,16 @@ export type ProjectSummary = {
 
 export type StoredProject = ProjectSummary & {project: Project}
 
+export type FeedEvaluation = {
+  valid: true
+  phase: 'liquid' | 'vapor' | 'two-phase'
+  vapor_fraction: number
+  molar_enthalpy: Quantity
+  description: string
+  method: string
+  state: MaterialState
+}
+
 export type ResidualTolerance = {absolute: number; relative: number}
 
 export type Residual = {
@@ -59,6 +69,7 @@ export type Residual = {
 
 export type SolveResult = {
   status: string
+  steady_state_reached: boolean
   streams: Record<string, MaterialState>
   residuals: Residual[]
   boundary_residuals: Residual[]

@@ -87,8 +87,18 @@ See the detailed [`thermodynamic support matrix`](docs/SUPPORT_MATRIX.md) and
 
 The browser application supports project and example selection, drag-and-connect
 editing, unit forms, save/load/export, guided tutorial steps, equations, solver
-diagnostics, and result tables. Built-in property methods remain educational and
-have explicit support limits.
+diagnostics, and result tables. After all conservation checks pass, it explicitly
+marks the model as having reached steady state and can download a self-contained,
+interactive HTML report containing the plant layout, unit specifications and
+equations, calculated stream values, warnings, and balance evidence. Built-in
+property methods remain educational and have explicit support limits.
+
+Feed temperature, pressure, and composition are checked as they are edited. For
+components supported by the built-in Raoult-law package, the stable liquid,
+vapor, or two-phase state and vapor fraction are calculated automatically. The
+portal blocks invalid or unsupported feed conditions with the property-model
+reason, invalidates stale results after accepted changes, and highlights the
+simulation button until the model is rerun.
 
 ## Run the full application
 

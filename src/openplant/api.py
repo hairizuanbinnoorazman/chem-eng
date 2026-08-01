@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 
 from openplant.errors import SimulationError
 from openplant.io import load_project
+from openplant.models import ChemicalComponent, MaterialState
+from openplant.phase_equilibrium import RaoultLawPackage
 from openplant.repository import ProjectRepository
 from openplant.schemas import (
     ProjectSchema,
@@ -20,6 +22,7 @@ from openplant.schemas import (
     SaveProjectRequest,
     SolveRequest,
     StoredProjectSchema,
+    EvaluateFeedRequest,
 )
 from openplant.solver import SimulationSolver
 
@@ -73,6 +76,40 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
                 status_code=422,
                 detail={"code": error.code, "message": error.message, "context": error.context},
             ) from error
+
+    @application.post("/api/v1/feed/evaluate")
+    async def evaluate_feed(request: EvaluateFeedRequest) -> dict[str, Any]:
+        components = tuple(
+            ChemicalComponent.from_dict(item.model_dump(exclude_none=True))
+            for item in request.components
+        )
+        state = MaterialState.from_dict(request.state)
+        equilibrium = RaoultLawPackage(components).equilibrium_state(state)
+        descriptions = {
+            "liquid": "The feed is below its bubble boundary at these conditions.",
+            "vapor": "The feed is above its dew boundary at these conditions.",
+            "two-phase": "Liquid and vapor coexist at these conditions.",
+        }
+        return {
+            "valid": True,
+            "phase": equilibrium.phase,
+            "vapor_fraction": equilibrium.vapor_fraction,
+            "molar_enthalpy": {
+                "value": equilibrium.molar_enthalpy,
+                "unit": "J/mol",
+            },
+            "description": descriptions[equilibrium.phase or "liquid"],
+            "method": "Antoine vapor pressure with ideal Raoult law",
+            "state": {
+                **request.state,
+                "phase": equilibrium.phase,
+                "vapor_fraction": equilibrium.vapor_fraction,
+                "molar_enthalpy": {
+                    "value": equilibrium.molar_enthalpy,
+                    "unit": "J/mol",
+                },
+            },
+        }
 
     @application.get(
         "/api/v1/projects", response_model=list[ProjectSummarySchema]

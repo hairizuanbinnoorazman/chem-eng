@@ -73,6 +73,14 @@ class SolveRequest(StrictModel):
     project: ProjectSchema
 
 
+class EvaluateFeedRequest(StrictModel):
+    components: list[ComponentSchema]
+    # Deliberately raw: live editors must be able to submit incomplete or
+    # malformed drafts so the domain layer returns the same structured errors
+    # used by project validation and solving.
+    state: dict[str, Any]
+
+
 class SaveProjectRequest(StrictModel):
     project: ProjectSchema
 

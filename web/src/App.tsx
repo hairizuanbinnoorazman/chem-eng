@@ -15,7 +15,9 @@ import {
 import '@xyflow/react/dist/style.css'
 
 import {api} from './api'
+import FeedEditor from './FeedEditor'
 import {connectUnits, emptyProject, inletPorts, outletPorts, unitDefaults} from './flowsheet'
+import {downloadSimulationReport} from './report'
 import type {Project, ProjectSummary, SolveResult, UnitDefinition} from './types'
 import UnitNode, {type UnitFlowNode} from './UnitNode'
 
@@ -104,6 +106,9 @@ export default function App() {
   const [result, setResult] = useState<SolveResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [needsRerun, setNeedsRerun] = useState(true)
+  const [hasSolved, setHasSolved] = useState(false)
+  const [feedEditorBlocked, setFeedEditorBlocked] = useState(false)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
 
   const selectedUnit = useMemo(
@@ -116,6 +121,7 @@ export default function App() {
     setNodes(nodesFor(next))
     setEdges(edgesFor(next))
     setResult(null)
+    setNeedsRerun(true)
     setError(null)
   }, [])
 
@@ -125,14 +131,18 @@ export default function App() {
 
   useEffect(() => {
     Promise.all([api.examples(), api.projects()])
-      .then(([exampleItems, projectItems]) => {
+      .then(async ([exampleItems, projectItems]) => {
         setExamples(exampleItems)
         setProjects(projectItems)
         const preferred = exampleItems.find((item) => item.id === 'ethanol_water_flash') ?? exampleItems[0]
-        if (preferred) return api.example(preferred.id)
-        return emptyProject()
+        const initialProject = preferred ? await api.example(preferred.id) : emptyProject()
+        syncCanvas(initialProject)
+        if (new URLSearchParams(window.location.search).get('autorun') === 'true') {
+          setResult(await api.solve(initialProject))
+          setNeedsRerun(false)
+          setHasSolved(true)
+        }
       })
-      .then(syncCanvas)
       .catch((caught: Error) => setError(caught.message))
   }, [syncCanvas])
 
@@ -170,6 +180,7 @@ export default function App() {
       })
       setEdges(edgesFor(next))
       setResult(null)
+      setNeedsRerun(true)
       setError(null)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
@@ -197,6 +208,7 @@ export default function App() {
     })
     setEdges(edgesFor(next))
     setResult(null)
+    setNeedsRerun(true)
     setError(null)
   }, [project])
 
@@ -241,11 +253,45 @@ export default function App() {
         },
       }
       setProject(next)
+      setResult(null)
+      setNeedsRerun(true)
       setError(null)
     } catch {
       setError('Unit parameters must be valid JSON.')
     }
   }
+
+  function applySelectedUnitParameters(parameters: Record<string, unknown>) {
+    if (!selectedUnit) return
+    const next = {
+      ...project,
+      flowsheet: {
+        ...project.flowsheet,
+        units: project.flowsheet.units.map((unit) =>
+          unit.id === selectedUnit.id ? {...unit, parameters} : unit,
+        ),
+      },
+    }
+    setProject(next)
+    setParameterDraft(JSON.stringify(parameters, null, 2))
+    setResult(null)
+    setNeedsRerun(true)
+    setError(null)
+  }
+
+  const evaluateFeed = useCallback(
+    (state: Record<string, unknown>) => api.evaluateFeed(project.components, state),
+    [project.components],
+  )
+
+  async function runSimulation() {
+    const solved = await api.solve(project)
+    setResult(solved)
+    setNeedsRerun(false)
+    setHasSolved(true)
+  }
+
+  const setFeedValidation = useCallback((blocked: boolean) => setFeedEditorBlocked(blocked), [])
 
   function removeSelectedUnit() {
     if (!selectedUnitId) return
@@ -312,11 +358,12 @@ export default function App() {
             />
           </label>
           <button
-            className="primary"
-            disabled={busy}
-            onClick={() => void perform(async () => setResult(await api.solve(project)))}
+            className={`primary ${needsRerun && hasSolved ? 'rerun-needed' : ''}`}
+            disabled={busy || feedEditorBlocked}
+            title={feedEditorBlocked ? 'Resolve the invalid feed conditions before running.' : undefined}
+            onClick={() => void perform(runSimulation)}
           >
-            {busy ? 'Working…' : 'Run simulation'}
+            {busy ? 'Working…' : needsRerun && hasSolved ? 'Rerun simulation' : 'Run simulation'}
           </button>
         </div>
       </header>
@@ -422,9 +469,29 @@ export default function App() {
           {selectedUnit ? (
             <>
               <dl className="unit-summary"><dt>ID</dt><dd>{selectedUnit.id}</dd><dt>Type</dt><dd>{selectedUnit.type}</dd></dl>
-              <label className="field-label" htmlFor="parameters">Parameters (versioned JSON)</label>
-              <textarea id="parameters" value={parameterDraft} onChange={(event) => setParameterDraft(event.target.value)} />
-              <button onClick={updateParameters}>Apply parameters</button>
+              {selectedUnit.type === 'source' ? (
+                <>
+                  <FeedEditor
+                    components={project.components}
+                    parameters={selectedUnit.parameters}
+                    onApply={applySelectedUnitParameters}
+                    evaluate={evaluateFeed}
+                    onValidationChange={setFeedValidation}
+                  />
+                  <details className="advanced-parameters">
+                    <summary>Advanced JSON parameters</summary>
+                    <label className="field-label" htmlFor="parameters">Parameters (versioned JSON)</label>
+                    <textarea id="parameters" value={parameterDraft} onChange={(event) => setParameterDraft(event.target.value)} />
+                    <button onClick={updateParameters}>Apply JSON parameters</button>
+                  </details>
+                </>
+              ) : (
+                <>
+                  <label className="field-label" htmlFor="parameters">Parameters (versioned JSON)</label>
+                  <textarea id="parameters" value={parameterDraft} onChange={(event) => setParameterDraft(event.target.value)} />
+                  <button onClick={updateParameters}>Apply parameters</button>
+                </>
+              )}
               <div className="equation-card">
                 <h3>Governing equations</h3>
                 {(equations[selectedUnit.type] ?? []).map((equation) => <code key={equation}>{equation}</code>)}
@@ -441,6 +508,15 @@ export default function App() {
           {!result ? <p className="empty-state">Run the simulation to inspect stream states and residuals.</p> : (
             <>
               <div className={`solve-status status-${result.status}`}>{result.status.replaceAll('_', ' ')}</div>
+              {result.steady_state_reached && (
+                <div className="steady-state-card">
+                  <strong>Steady state reached</strong>
+                  <p>All material and energy residuals are within tolerance.</p>
+                  <button className="primary" onClick={() => downloadSimulationReport(project, result)}>
+                    Download interactive HTML report
+                  </button>
+                </div>
+              )}
               <h3>Streams</h3>
               <div className="table-scroll"><table><thead><tr><th>Stream</th><th>Flow mol/s</th><th>T K</th><th>P Pa</th><th>Phase</th></tr></thead><tbody>
                 {Object.entries(result.streams).map(([id, state]) => <tr key={id}><td>{id}</td><td>{state.molar_flow.value.toPrecision(5)}</td><td>{state.temperature?.value.toFixed(2) ?? '—'}</td><td>{state.pressure?.value.toPrecision(5) ?? '—'}</td><td>{state.phase ?? '—'}</td></tr>)}

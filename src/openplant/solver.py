@@ -72,6 +72,10 @@ class SolveResult:
     def to_dict(self) -> dict[str, Any]:
         return {
             "status": self.status,
+            # A successful acyclic solve is the steady-state criterion used by
+            # OpenPlant: the model is fully specified and every reported
+            # conservation residual is within its scale-aware tolerance.
+            "steady_state_reached": self.status == "solved",
             "streams": {
                 stream_id: state.to_dict()
                 for stream_id, state in sorted(self.streams.items())

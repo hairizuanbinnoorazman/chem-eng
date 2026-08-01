@@ -168,6 +168,40 @@ class RaoultLawPackage(IdealThermodynamicPackage):
             report=ConvergenceReport(True, iterations, residual, "Rachford-Rice bisection"),
         )
 
+    def equilibrium_state(self, state: MaterialState) -> MaterialState:
+        """Return the physically stable TP phase for an overall stream state."""
+        if state.temperature is None or state.pressure is None:
+            raise ValidationError(
+                "PHASE_REQUIRES_TP",
+                "Automatic phase determination requires both temperature and pressure",
+                {},
+            )
+        result = self.tp_flash(state, state.temperature, state.pressure)
+        beta = result.vapor_fraction
+        if beta <= 1e-10:
+            phase = "liquid"
+            beta = 0.0
+            enthalpy = result.liquid.molar_enthalpy
+        elif beta >= 1.0 - 1e-10:
+            phase = "vapor"
+            beta = 1.0
+            enthalpy = result.vapor.molar_enthalpy
+        else:
+            phase = "two-phase"
+            enthalpy = (
+                beta * (result.vapor.molar_enthalpy or 0.0)
+                + (1.0 - beta) * (result.liquid.molar_enthalpy or 0.0)
+            )
+        return MaterialState(
+            molar_flow=state.molar_flow,
+            mole_fractions=dict(state.mole_fractions),
+            temperature=state.temperature,
+            pressure=state.pressure,
+            phase=phase,
+            vapor_fraction=beta,
+            molar_enthalpy=enthalpy,
+        )
+
     def ph_flash(
         self,
         feed: MaterialState,

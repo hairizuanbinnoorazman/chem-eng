@@ -41,6 +41,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
         self.assertEqual(result["status"], "solved")
+        self.assertTrue(result["steady_state_reached"])
         self.assertIn("heater", result["unit_calculations"])
         self.assertTrue(all(item["passed"] for item in result["residuals"]))
         self.assertTrue(all(item["passed"] for item in result["boundary_residuals"]))
@@ -89,6 +90,76 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()["detail"]["code"], "UNSUPPORTED_SCHEMA_VERSION")
+
+    async def test_user_can_create_save_and_solve_a_plant(self) -> None:
+        created = await self.client.post(
+            "/api/v1/projects", json={"project": self.project}
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+
+        stored_project = created.json()["project"]
+        solved = await self.client.post(
+            "/api/v1/solve", json={"project": stored_project}
+        )
+        self.assertEqual(solved.status_code, 200, solved.text)
+        result = solved.json()
+        self.assertTrue(result["steady_state_reached"])
+        self.assertEqual(result["degrees_of_freedom"]["flowsheet"], 0)
+        self.assertTrue(all(item["passed"] for item in result["residuals"]))
+        self.assertTrue(all(item["passed"] for item in result["boundary_residuals"]))
+
+    async def test_feed_conditions_determine_phase_automatically(self) -> None:
+        feed = next(
+            unit for unit in self.project["flowsheet"]["units"]
+            if unit["type"] == "source"
+        )
+        request = {
+            "components": self.project["components"],
+            "state": {
+                **feed["parameters"]["state"],
+                "temperature": {"value": 95, "unit": "degC"},
+                "pressure": {"value": 50, "unit": "kPa"},
+            },
+        }
+        response = await self.client.post("/api/v1/feed/evaluate", json=request)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["phase"], "vapor")
+        self.assertEqual(response.json()["vapor_fraction"], 1.0)
+        self.assertEqual(response.json()["state"]["phase"], "vapor")
+
+    async def test_feed_evaluation_explains_unsupported_conditions(self) -> None:
+        response = await self.client.post(
+            "/api/v1/feed/evaluate",
+            json={
+                "components": self.project["components"],
+                "state": {
+                    "molar_flow": {"value": 10, "unit": "mol/s"},
+                    "mole_fractions": {"water": 1},
+                    "temperature": {"value": 500, "unit": "degC"},
+                    "pressure": {"value": 1, "unit": "bar"},
+                },
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+        detail = response.json()["detail"]
+        self.assertEqual(detail["code"], "PROPERTY_OUT_OF_RANGE")
+        self.assertIn("valid_range", detail["context"])
+
+    async def test_feed_evaluation_uses_domain_validation_for_drafts(self) -> None:
+        response = await self.client.post(
+            "/api/v1/feed/evaluate",
+            json={
+                "components": self.project["components"],
+                "state": {
+                    "molar_flow": {"value": -1, "unit": "mol/s"},
+                    "mole_fractions": {"water": 1},
+                    "temperature": {"value": 25, "unit": "degC"},
+                    "pressure": {"value": 1, "unit": "bar"},
+                },
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"]["code"], "INVALID_FLOW")
 
 
 if __name__ == "__main__":
