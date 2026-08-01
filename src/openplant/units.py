@@ -36,6 +36,27 @@ _POWER_FACTORS = {
     "MW": 1_000_000.0,
 }
 
+_VOLUME_FACTORS = {
+    "m3": 1.0,
+    "L": 0.001,
+}
+
+_FIRST_ORDER_RATE_FACTORS = {
+    "1/s": 1.0,
+    "s^-1": 1.0,
+    "1/min": 1.0 / 60.0,
+    "min^-1": 1.0 / 60.0,
+    "1/h": 1.0 / 3600.0,
+    "h^-1": 1.0 / 3600.0,
+}
+
+_VOLUMETRIC_FLOW_FACTORS = {
+    "m3/s": 1.0,
+    "m3/h": 1.0 / 3600.0,
+    "L/s": 0.001,
+    "L/min": 0.001 / 60.0,
+}
+
 
 def molar_flow_to_si(value: float, unit: str) -> float:
     return _scaled(value, unit, _FLOW_FACTORS, "molar flow")
@@ -51,6 +72,18 @@ def energy_per_mole_to_si(value: float, unit: str) -> float:
 
 def power_to_si(value: float, unit: str) -> float:
     return _scaled(value, unit, _POWER_FACTORS, "power")
+
+
+def volume_to_si(value: float, unit: str) -> float:
+    return _scaled(value, unit, _VOLUME_FACTORS, "volume")
+
+
+def first_order_rate_to_si(value: float, unit: str) -> float:
+    return _scaled(value, unit, _FIRST_ORDER_RATE_FACTORS, "first-order rate constant")
+
+
+def volumetric_flow_to_si(value: float, unit: str) -> float:
+    return _scaled(value, unit, _VOLUMETRIC_FLOW_FACTORS, "volumetric flow")
 
 
 def temperature_to_si(value: float, unit: str) -> float:
@@ -85,4 +118,3 @@ def _scaled(
             {"quantity": quantity, "unit": unit},
         ) from exc
     return float(value) * factor
-

@@ -160,7 +160,12 @@ class SimulationSolver:
                 )
             }
             residuals.extend(
-                self._material_residuals(unit_id, inputs, unit_outputs)
+                self._material_residuals(
+                    unit_id,
+                    inputs,
+                    unit_outputs,
+                    result.calculations.get("component_generation"),
+                )
             )
             residuals.extend(
                 self._energy_residuals(
@@ -214,18 +219,35 @@ class SimulationSolver:
         if not feeds or not products:
             return []
 
-        residuals = self._material_residuals("flowsheet", feeds, products)
+        component_generation: dict[str, float] = {}
+        for calculation in unit_calculations.values():
+            for component_id, generation in calculation.get(
+                "component_generation", {}
+            ).items():
+                component_generation[component_id] = (
+                    component_generation.get(component_id, 0.0) + float(generation)
+                )
+        residuals = self._material_residuals(
+            "flowsheet", feeds, products, component_generation
+        )
         energy_transfer = sum(
             float(calculation["energy_transfer"]["value"])
             for calculation in unit_calculations.values()
             if "energy_transfer" in calculation
+        )
+        energy_adjustment = sum(
+            float(calculation.get("energy_balance_adjustment", 0.0))
+            for calculation in unit_calculations.values()
         )
         residuals.extend(
             self._energy_residuals(
                 "flowsheet",
                 feeds,
                 products,
-                {"energy_transfer": {"value": energy_transfer}},
+                {
+                    "energy_transfer": {"value": energy_transfer},
+                    "energy_balance_adjustment": energy_adjustment,
+                },
                 thermo,
             )
         )
@@ -409,12 +431,23 @@ class SimulationSolver:
                 for state in outputs.values()
             )
         except ValidationError as error:
-            if error.code in {"MISSING_TEMPERATURE", "MISSING_PROPERTY_DATA"}:
+            if error.code in {
+                "MISSING_TEMPERATURE",
+                "MISSING_PROPERTY_DATA",
+                "MISSING_HEAT_OF_VAPORIZATION",
+            }:
                 return []
             raise
         transfer = float(calculations["energy_transfer"]["value"])
+        adjustment = float(calculations.get("energy_balance_adjustment", 0.0))
         return [
-            _residual(unit_id, "energy", None, input_rate + transfer, output_rate)
+            _residual(
+                unit_id,
+                "energy",
+                None,
+                input_rate + transfer + adjustment,
+                output_rate,
+            )
         ]
 
     def _material_residuals(
@@ -422,14 +455,20 @@ class SimulationSolver:
         unit_id: str,
         inputs: dict[str, MaterialState],
         outputs: dict[str, MaterialState],
+        component_generation: dict[str, float] | None = None,
     ) -> list[Residual]:
         if not inputs or not outputs:
             return []
         input_total = sum(state.molar_flow for state in inputs.values())
         output_total = sum(state.molar_flow for state in outputs.values())
-        residuals = [
-            _residual(unit_id, "total_molar_flow", None, input_total, output_total)
-        ]
+        generation = component_generation or {}
+        residuals = [_residual(
+            unit_id,
+            "total_molar_flow",
+            None,
+            input_total + sum(generation.values()),
+            output_total,
+        )]
         component_ids = set().union(
             *(state.mole_fractions for state in (*inputs.values(), *outputs.values()))
         )
@@ -447,7 +486,7 @@ class SimulationSolver:
                     unit_id,
                     "component_molar_flow",
                     component_id,
-                    input_flow,
+                    input_flow + generation.get(component_id, 0.0),
                     output_flow,
                 )
             )

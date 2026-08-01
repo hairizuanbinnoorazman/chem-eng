@@ -76,6 +76,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(examples.status_code, 200)
         identifiers = {item["id"] for item in examples.json()}
         self.assertIn("ethanol_water_flash", identifiers)
+        self.assertIn("cstr_pfr_comparison", identifiers)
         project = await self.client.get("/api/v1/examples/ethanol_water_flash")
         self.assertEqual(project.status_code, 200)
         self.assertEqual(project.json()["schema_version"], "1.0")

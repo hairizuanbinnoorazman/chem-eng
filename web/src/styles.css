@@ -82,6 +82,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; margin: 
 .unit-palette button { display: flex; align-items: center; gap: 7px; text-transform: capitalize; padding: 8px; font-size: 12px; text-align: left; }
 .unit-palette span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 5px; background: #dbe6df; font: 500 10px 'DM Mono'; }
 .palette-heater span, .palette-flash span { background: #f5c8b4; }
+.palette-cstr span, .palette-pfr span { background: #d9c9ee; }
 .palette-pump span, .palette-valve span { background: #c9d9ee; }
 .component-list { list-style: none; margin: 0; padding: 0; }
 .component-list li { display: flex; gap: 9px; align-items: center; padding: 7px 0; font-size: 12px; border-bottom: 1px dotted #d4ddd8; }
@@ -110,6 +111,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; margin: 
 .react-flow__node.selected { box-shadow: 0 0 0 4px rgba(230,111,62,.25), 0 5px 0 rgba(27,65,54,.14) !important; border-color: var(--orange) !important; }
 .react-flow__node.selected .unit-card { box-shadow: 0 0 0 4px rgba(230,111,62,.25), 0 5px 0 rgba(27,65,54,.14); border-color: var(--orange); }
 .unit-card.unit-heater, .unit-card.unit-flash { background: #fff1eb; border-color: #be6040; }
+.unit-card.unit-cstr, .unit-card.unit-pfr { background: #f5effc; border-color: #765398; }
 .unit-card.unit-pump, .unit-card.unit-valve { background: #eef5ff; border-color: #58789e; }
 .unit-card.unit-source, .unit-card.unit-sink { border-radius: 30px; }
 .unit-kind { color: #61746b; font: 500 9px 'DM Mono'; letter-spacing: .12em; }

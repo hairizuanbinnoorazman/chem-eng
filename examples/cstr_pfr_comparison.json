@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0",
+  "name": "Equal-volume CSTR and PFR comparison",
+  "components": [
+    {
+      "id": "reactant-a",
+      "name": "Teaching reactant A",
+      "ideal_properties": {
+        "molecular_weight": 0.05,
+        "liquid_heat_capacity": 100.0,
+        "gas_heat_capacity": 60.0,
+        "liquid_molar_volume": 0.001,
+        "source": "Illustrative teaching values",
+        "license": "user-supplied"
+      }
+    },
+    {
+      "id": "product-b",
+      "name": "Teaching product B",
+      "ideal_properties": {
+        "molecular_weight": 0.05,
+        "liquid_heat_capacity": 100.0,
+        "gas_heat_capacity": 60.0,
+        "liquid_molar_volume": 0.001,
+        "source": "Illustrative teaching values",
+        "license": "user-supplied"
+      }
+    }
+  ],
+  "flowsheet": {
+    "units": [
+      {
+        "id": "cstr_feed",
+        "type": "source",
+        "parameters": {
+          "state": {
+            "molar_flow": {"value": 1.0, "unit": "mol/s"},
+            "mole_fractions": {"reactant-a": 1.0},
+            "temperature": {"value": 25.0, "unit": "degC"},
+            "pressure": {"value": 1.0, "unit": "bar"},
+            "phase": "liquid"
+          }
+        }
+      },
+      {
+        "id": "cstr",
+        "type": "cstr",
+        "parameters": {
+          "volume": {"value": 1.0, "unit": "m3"},
+          "rate_constant": {"value": 0.001, "unit": "1/s"},
+          "reactant": "reactant-a",
+          "stoichiometry": {"reactant-a": -1.0, "product-b": 1.0},
+          "heat_of_reaction": {"value": -50.0, "unit": "kJ/mol"}
+        }
+      },
+      {"id": "cstr_product", "type": "sink", "parameters": {}},
+      {
+        "id": "pfr_feed",
+        "type": "source",
+        "parameters": {
+          "state": {
+            "molar_flow": {"value": 1.0, "unit": "mol/s"},
+            "mole_fractions": {"reactant-a": 1.0},
+            "temperature": {"value": 25.0, "unit": "degC"},
+            "pressure": {"value": 1.0, "unit": "bar"},
+            "phase": "liquid"
+          }
+        }
+      },
+      {
+        "id": "pfr",
+        "type": "pfr",
+        "parameters": {
+          "volume": {"value": 1.0, "unit": "m3"},
+          "rate_constant": {"value": 0.001, "unit": "1/s"},
+          "reactant": "reactant-a",
+          "stoichiometry": {"reactant-a": -1.0, "product-b": 1.0},
+          "heat_of_reaction": {"value": -50.0, "unit": "kJ/mol"}
+        }
+      },
+      {"id": "pfr_product", "type": "sink", "parameters": {}}
+    ],
+    "connections": [
+      {
+        "id": "cstr_feed_stream",
+        "source": {"unit": "cstr_feed", "port": "out"},
+        "target": {"unit": "cstr", "port": "in"}
+      },
+      {
+        "id": "cstr_product_stream",
+        "source": {"unit": "cstr", "port": "out"},
+        "target": {"unit": "cstr_product", "port": "in"}
+      },
+      {
+        "id": "pfr_feed_stream",
+        "source": {"unit": "pfr_feed", "port": "out"},
+        "target": {"unit": "pfr", "port": "in"}
+      },
+      {
+        "id": "pfr_product_stream",
+        "source": {"unit": "pfr", "port": "out"},
+        "target": {"unit": "pfr_product", "port": "in"}
+      }
+    ]
+  }
+}

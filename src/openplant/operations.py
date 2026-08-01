@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from math import isclose
+from math import exp, isclose, isfinite
 from typing import Any, Protocol
 
 from openplant.errors import DegreesOfFreedomError, ValidationError
 from openplant.models import FRACTION_TOLERANCE, MaterialState, UnitDefinition
 from openplant.thermo import IdealThermodynamicPackage
 from openplant.phase_equilibrium import RaoultLawPackage
-from openplant.units import power_to_si, pressure_to_si, temperature_to_si
+from openplant.units import (
+    energy_per_mole_to_si,
+    first_order_rate_to_si,
+    power_to_si,
+    pressure_to_si,
+    temperature_to_si,
+    volume_to_si,
+    volumetric_flow_to_si,
+)
+
+IDEAL_GAS_CONSTANT = 8.31446261815324
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +91,10 @@ class SourceOperation:
             try:
                 state = state.with_thermodynamics(molar_enthalpy=thermo.molar_enthalpy(state))
             except ValidationError as error:
-                if error.code != "MISSING_PROPERTY_DATA":
+                if error.code not in {
+                    "MISSING_PROPERTY_DATA",
+                    "MISSING_HEAT_OF_VAPORIZATION",
+                }:
                     raise
         return OperationResult(outputs={"out": state})
 
@@ -153,7 +166,12 @@ class MixerOperation:
             outlet = thermo.state_at_enthalpy(base, inlet_enthalpy_rate / total_flow)
             calculations = _energy_calculation(thermo, outlet, 0.0, "adiabatic mixing")
         except ValidationError as error:
-            if error.code not in {"MISSING_TEMPERATURE", "MISSING_PROPERTY_DATA", "UNSUPPORTED_PHASE"}:
+            if error.code not in {
+                "MISSING_TEMPERATURE",
+                "MISSING_PROPERTY_DATA",
+                "MISSING_HEAT_OF_VAPORIZATION",
+                "UNSUPPORTED_PHASE",
+            }:
                 raise
             temperature, temperature_warning = _consistent_intensive_property(
                 definition.id, "temperature", [state.temperature for state in inputs.values()]
@@ -320,6 +338,221 @@ class ValveOperation:
         )
 
 
+class FirstOrderReactorOperation:
+    """Constant-density, isothermal, single-reaction teaching model."""
+
+    type_name = "reactor"
+    model_name = "reactor"
+
+    def inlet_ports(self, definition: UnitDefinition) -> tuple[str, ...]:
+        return ("in",)
+
+    def outlet_ports(self, definition: UnitDefinition) -> tuple[str, ...]:
+        return ("out",)
+
+    def degrees_of_freedom(self, definition: UnitDefinition) -> int:
+        required = ("volume", "rate_constant", "reactant", "stoichiometry")
+        return sum(name not in definition.parameters for name in required)
+
+    def conversion(self, damkohler: float) -> float:
+        raise NotImplementedError
+
+    def solve(
+        self,
+        definition: UnitDefinition,
+        inputs: dict[str, MaterialState],
+        thermo: IdealThermodynamicPackage,
+    ) -> OperationResult:
+        _require_ports(definition, inputs, ("in",))
+        inlet = inputs["in"]
+        volume = _quantity_parameter(definition, "volume", volume_to_si)
+        rate_constant = _quantity_parameter(
+            definition, "rate_constant", first_order_rate_to_si
+        )
+        if volume <= 0 or rate_constant < 0:
+            raise ValidationError(
+                "INVALID_REACTOR_PARAMETER",
+                "Reactor volume must be positive and rate constant non-negative",
+                {"unit_id": definition.id},
+            )
+
+        reactant = definition.parameters.get("reactant")
+        raw_stoichiometry = definition.parameters.get("stoichiometry")
+        if not isinstance(reactant, str) or not reactant:
+            raise ValidationError(
+                "INVALID_REACTOR_PARAMETER", "reactant must be a component ID",
+                {"unit_id": definition.id, "parameter": "reactant"},
+            )
+        if not isinstance(raw_stoichiometry, dict) or not raw_stoichiometry:
+            raise ValidationError(
+                "INVALID_REACTOR_PARAMETER", "stoichiometry must be a non-empty object",
+                {"unit_id": definition.id, "parameter": "stoichiometry"},
+            )
+        stoichiometry: dict[str, float] = {}
+        for component_id, coefficient in raw_stoichiometry.items():
+            if (
+                not isinstance(component_id, str)
+                or not isinstance(coefficient, (int, float))
+                or isinstance(coefficient, bool)
+                or not isfinite(float(coefficient))
+                or float(coefficient) == 0
+            ):
+                raise ValidationError(
+                    "INVALID_STOICHIOMETRY",
+                    "Stoichiometric coefficients must be finite, non-zero numbers",
+                    {"unit_id": definition.id, "component_id": component_id},
+                )
+            thermo.properties_for(component_id)
+            stoichiometry[component_id] = float(coefficient)
+        if stoichiometry.get(reactant, 0.0) >= 0:
+            raise ValidationError(
+                "INVALID_STOICHIOMETRY",
+                "The kinetic reactant must have a negative stoichiometric coefficient",
+                {"unit_id": definition.id, "reactant": reactant},
+            )
+
+        if "volumetric_flow" in definition.parameters:
+            volumetric_flow = _quantity_parameter(
+                definition, "volumetric_flow", volumetric_flow_to_si
+            )
+            volumetric_flow_basis = "specified"
+        elif inlet.phase in {"gas", "vapor"}:
+            if inlet.temperature is None or inlet.pressure is None:
+                raise ValidationError(
+                    "MISSING_REACTOR_STATE",
+                    "Gas-phase reactor flow inference requires temperature and pressure",
+                    {"unit_id": definition.id, "missing": ["temperature", "pressure"]},
+                )
+            molar_volume = IDEAL_GAS_CONSTANT * inlet.temperature / inlet.pressure
+            volumetric_flow = inlet.molar_flow * molar_volume
+            volumetric_flow_basis = "ideal gas inlet state"
+        else:
+            volumetric_flow = inlet.molar_flow * thermo.mixture_molar_volume(inlet)
+            volumetric_flow_basis = "incompressible-liquid inlet properties"
+        if volumetric_flow <= 0:
+            raise ValidationError(
+                "ZERO_REACTOR_FLOW", "Reactor inlet volumetric flow must be positive",
+                {"unit_id": definition.id},
+            )
+        residence_time = volume / volumetric_flow
+        damkohler = rate_constant * residence_time
+        conversion = self.conversion(damkohler)
+        reactant_in = inlet.component_flows.get(reactant, 0.0)
+        extent_rate = reactant_in * conversion / -stoichiometry[reactant]
+        maximum_extent = min(
+            inlet.component_flows.get(component_id, 0.0) / -coefficient
+            for component_id, coefficient in stoichiometry.items()
+            if coefficient < 0
+        )
+        if extent_rate > maximum_extent + 1e-12:
+            raise ValidationError(
+                "REACTANT_DEPLETION",
+                "The kinetic reactant is not limiting at the calculated conversion",
+                {"unit_id": definition.id, "extent_rate": extent_rate, "maximum_extent_rate": maximum_extent},
+            )
+
+        component_flows = dict(inlet.component_flows)
+        component_generation: dict[str, float] = {}
+        for component_id, coefficient in stoichiometry.items():
+            generation = coefficient * extent_rate
+            component_generation[component_id] = generation
+            component_flows[component_id] = component_flows.get(component_id, 0.0) + generation
+        component_flows = {
+            component_id: max(0.0, flow)
+            for component_id, flow in component_flows.items()
+        }
+        outlet_flow = sum(component_flows.values())
+        if outlet_flow <= 0:
+            raise ValidationError(
+                "ZERO_REACTOR_OUTLET", "Reaction leaves no outlet material",
+                {"unit_id": definition.id},
+            )
+        outlet = MaterialState(
+            molar_flow=outlet_flow,
+            mole_fractions={
+                component_id: flow / outlet_flow
+                for component_id, flow in component_flows.items()
+            },
+            temperature=inlet.temperature,
+            pressure=inlet.pressure,
+            phase=inlet.phase,
+        )
+        calculations: dict[str, Any] = {
+            "model": self.model_name,
+            "assumptions": [
+                "steady state",
+                "single irreversible first-order reaction",
+                "constant density and volumetric flow",
+                "isothermal",
+            ],
+            "residence_time": {"value": residence_time, "unit": "s"},
+            "volumetric_flow": {"value": volumetric_flow, "unit": "m3/s"},
+            "volumetric_flow_basis": volumetric_flow_basis,
+            "damkohler_number": damkohler,
+            "conversion": conversion,
+            "extent_rate": {"value": extent_rate, "unit": "mol/s"},
+            "component_generation": component_generation,
+            "total_molar_generation": sum(component_generation.values()),
+        }
+        try:
+            inlet_h_rate = inlet.molar_flow * thermo.molar_enthalpy(inlet)
+            outlet_h = thermo.molar_enthalpy(outlet)
+            outlet = outlet.with_thermodynamics(molar_enthalpy=outlet_h)
+            sensible_duty = outlet_flow * outlet_h - inlet_h_rate
+            heat_of_reaction_rate = 0.0
+            if "heat_of_reaction" in definition.parameters:
+                heat_of_reaction = _quantity_parameter(
+                    definition, "heat_of_reaction", energy_per_mole_to_si
+                )
+                heat_of_reaction_rate = extent_rate * heat_of_reaction
+                calculations["heat_of_reaction"] = {
+                    "value": heat_of_reaction,
+                    "unit": "J/mol-reaction",
+                }
+                calculations["heat_of_reaction_rate"] = {
+                    "value": heat_of_reaction_rate,
+                    "unit": "W",
+                }
+                calculations["energy_balance_adjustment"] = -heat_of_reaction_rate
+            calculations.update(
+                _energy_calculation(
+                    thermo,
+                    outlet,
+                    sensible_duty + heat_of_reaction_rate,
+                    (
+                        "isothermal reactor duty with specified heat of reaction"
+                        if "heat_of_reaction" in definition.parameters
+                        else "isothermal sensible duty; heat of reaction not specified"
+                    ),
+                )
+            )
+        except ValidationError as error:
+            if error.code not in {
+                "MISSING_TEMPERATURE",
+                "MISSING_PROPERTY_DATA",
+                "MISSING_HEAT_OF_VAPORIZATION",
+                "UNSUPPORTED_PHASE",
+            }:
+                raise
+        return OperationResult(outputs={"out": outlet}, calculations=calculations)
+
+
+class CstrOperation(FirstOrderReactorOperation):
+    type_name = "cstr"
+    model_name = "continuous stirred-tank reactor"
+
+    def conversion(self, damkohler: float) -> float:
+        return damkohler / (1.0 + damkohler)
+
+
+class PfrOperation(FirstOrderReactorOperation):
+    type_name = "pfr"
+    model_name = "plug-flow reactor"
+
+    def conversion(self, damkohler: float) -> float:
+        return 1.0 - exp(-damkohler)
+
+
 
 class FlashSeparatorOperation:
     type_name = "flash"
@@ -397,6 +630,7 @@ OPERATIONS: dict[str, UnitOperation] = {
     for operation in (
         SourceOperation(), SinkOperation(), MixerOperation(), SplitterOperation(),
         HeaterOperation(), PumpOperation(), ValveOperation(),
+        CstrOperation(), PfrOperation(),
         FlashSeparatorOperation(),
     )
 }

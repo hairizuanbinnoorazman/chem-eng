@@ -9,6 +9,8 @@ export const unitDefaults: Record<string, Record<string, unknown>> = {
   pump: {outlet_pressure: {value: 5, unit: 'bar'}, efficiency: 0.8},
   valve: {outlet_pressure: {value: 1, unit: 'bar'}},
   flash: {outlet_pressure: {value: 70, unit: 'kPa'}, outlet_temperature: {value: 78, unit: 'degC'}},
+  cstr: {volume: {value: 1, unit: 'm3'}, rate_constant: {value: 0.001, unit: '1/s'}, reactant: 'ethanol', stoichiometry: {ethanol: -1, acetone: 1}, heat_of_reaction: {value: -50, unit: 'kJ/mol'}},
+  pfr: {volume: {value: 1, unit: 'm3'}, rate_constant: {value: 0.001, unit: '1/s'}, reactant: 'ethanol', stoichiometry: {ethanol: -1, acetone: 1}, heat_of_reaction: {value: -50, unit: 'kJ/mol'}},
 }
 
 function positivePortCount(value: unknown, fallback: number): number {

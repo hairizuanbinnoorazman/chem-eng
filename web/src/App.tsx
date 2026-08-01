@@ -19,7 +19,7 @@ import {connectUnits, emptyProject, inletPorts, outletPorts, unitDefaults} from 
 import type {Project, ProjectSummary, SolveResult, UnitDefinition} from './types'
 import UnitNode, {type UnitFlowNode} from './UnitNode'
 
-const unitTypes = ['source', 'mixer', 'splitter', 'heater', 'pump', 'valve', 'flash', 'sink']
+const unitTypes = ['source', 'mixer', 'splitter', 'heater', 'pump', 'valve', 'cstr', 'pfr', 'flash', 'sink']
 const equations: Record<string, string[]> = {
   source: ['State variables are boundary specifications.'],
   mixer: ['ṅout zi = Σ ṅk xk,i', 'Σ ṅk hk = ṅout hout (adiabatic)'],
@@ -28,6 +28,8 @@ const equations: Record<string, string[]> = {
   pump: ['Ẇ = ṅ V̄ ΔP / η'],
   valve: ['hout = hin'],
   flash: ['zi = β yi + (1−β) xi', 'yi = Ki xi', 'Σ zi(Ki−1)/(1+β(Ki−1)) = 0'],
+  cstr: ['τ = V / v̇', 'X = kτ / (1 + kτ)  (first order)'],
+  pfr: ['τ = V / v̇', 'X = 1 − exp(−kτ)  (first order)'],
   sink: ['Product boundary; no constitutive equation.'],
 }
 
