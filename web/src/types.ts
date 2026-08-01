@@ -45,17 +45,24 @@ export type ProjectSummary = {
 
 export type StoredProject = ProjectSummary & {project: Project}
 
+export type ResidualTolerance = {absolute: number; relative: number}
+
+export type Residual = {
+  unit_id: string
+  quantity: string
+  component_id: string | null
+  value: number
+  normalized_value: number
+  passed: boolean
+  tolerance: ResidualTolerance
+}
+
 export type SolveResult = {
   status: string
   streams: Record<string, MaterialState>
-  residuals: Array<{
-    unit_id: string
-    quantity: string
-    component_id: string | null
-    value: number
-    normalized_value: number
-    passed: boolean
-  }>
+  residuals: Residual[]
+  boundary_residuals: Residual[]
+  tolerance_policy: Record<string, ResidualTolerance>
   warnings: Array<{code: string; message: string; context: Record<string, unknown>}>
   execution_order: string[]
   degrees_of_freedom: {flowsheet: number; by_unit: Record<string, number>}

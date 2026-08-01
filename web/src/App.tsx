@@ -443,7 +443,11 @@ export default function App() {
               <div className="table-scroll"><table><thead><tr><th>Stream</th><th>Flow mol/s</th><th>T K</th><th>P Pa</th><th>Phase</th></tr></thead><tbody>
                 {Object.entries(result.streams).map(([id, state]) => <tr key={id}><td>{id}</td><td>{state.molar_flow.value.toPrecision(5)}</td><td>{state.temperature?.value.toFixed(2) ?? '—'}</td><td>{state.pressure?.value.toPrecision(5) ?? '—'}</td><td>{state.phase ?? '—'}</td></tr>)}
               </tbody></table></div>
-              <h3>Balance residuals</h3>
+              <h3>Overall flowsheet balances</h3>
+              <div className="table-scroll"><table><thead><tr><th>Quantity</th><th>Normalized</th><th>Tolerance</th><th>Pass</th></tr></thead><tbody>
+                {result.boundary_residuals.map((item, index) => <tr key={`${item.quantity}-${item.component_id}-${index}`}><td>{item.component_id ?? item.quantity}</td><td>{item.normalized_value.toExponential(2)}</td><td>{item.tolerance.relative.toExponential(1)}</td><td>{item.passed ? '✓' : '✕'}</td></tr>)}
+              </tbody></table></div>
+              <h3>Unit balances</h3>
               <div className="table-scroll"><table><thead><tr><th>Unit</th><th>Quantity</th><th>Normalized</th><th>Pass</th></tr></thead><tbody>
                 {result.residuals.map((item, index) => <tr key={`${item.unit_id}-${item.quantity}-${index}`}><td>{item.unit_id}</td><td>{item.component_id ?? item.quantity}</td><td>{item.normalized_value.toExponential(2)}</td><td>{item.passed ? '✓' : '✕'}</td></tr>)}
               </tbody></table></div>

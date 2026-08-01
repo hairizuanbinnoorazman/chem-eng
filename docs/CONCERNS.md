@@ -33,11 +33,13 @@ tracked tickets before dependent features broaden the validated support set.
 9. **Build independently reviewed reference cases.** Current golden cases
    exercise software conservation and selected textbook-scale calculations; they
    are not yet a formally reviewed thermodynamics validation suite.
-10. **Define tolerance policy by calculation type.** Material, flash, and energy
-    calculations need a published scale-aware policy beyond current constants.
-11. **Add source/sink boundary balance reporting.** Internal units report
-    conservation residuals. A separate overall-flowsheet boundary report will be
-    more useful for students.
-12. **Broaden Peng–Robinson validation.** Mixture fugacity flash, binary
+10. **Broaden Peng–Robinson validation.** Mixture fugacity flash, binary
     interaction parameters, liquid roots, and near-critical cases remain outside
     the supported implementation.
+
+## Recently resolved
+
+- Material and energy residuals now use a published, calculation-specific
+  tolerance policy and expose the applied thresholds in solve results.
+- Solve results now include overall source-to-sink component, molar, and energy
+  boundary residuals in addition to unit-level residuals.

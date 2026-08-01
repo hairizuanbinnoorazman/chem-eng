@@ -165,6 +165,33 @@ class GoldenMaterialBalanceTests(unittest.TestCase):
         self.assertAlmostEqual(result.streams["product_1"].molar_flow, 25.0)
         self.assertAlmostEqual(result.streams["product_2"].molar_flow, 75.0)
         self.assertTrue(all(residual.passed for residual in result.residuals))
+        self.assertTrue(
+            all(residual.passed for residual in result.boundary_residuals)
+        )
+        quantities = {item.quantity for item in result.boundary_residuals}
+        self.assertEqual(
+            quantities,
+            {"total_molar_flow", "component_molar_flow"},
+        )
+
+    def test_boundary_residuals_cover_each_component(self) -> None:
+        result = self.solver.solve(
+            project(
+                [("feed", 25.0, {"water": 0.6, "ethanol": 0.4})],
+                [0.1, 0.2, 0.7],
+            )
+        )
+        component_residuals = {
+            item.component_id: item
+            for item in result.boundary_residuals
+            if item.quantity == "component_molar_flow"
+        }
+        self.assertEqual(set(component_residuals), {"ethanol", "water"})
+        self.assertTrue(all(item.passed for item in component_residuals.values()))
+        self.assertEqual(
+            component_residuals["water"].tolerance.relative,
+            1e-8,
+        )
 
     def test_05_three_way_splitter_with_inferred_last_fraction(self) -> None:
         model = project(
@@ -185,4 +212,3 @@ class GoldenMaterialBalanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

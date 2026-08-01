@@ -15,4 +15,5 @@ npm run build --prefix web
 Keep calculation code independent of FastAPI and React. New property methods
 must include provenance, valid ranges, deterministic failure behavior, and
 regression cases. New unit operations require material and applicable energy
-conservation tests.
+conservation tests. Changes to numerical thresholds must update
+`docs/TOLERANCES.md` and include a regression case demonstrating the need.

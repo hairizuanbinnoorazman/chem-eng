@@ -11,7 +11,8 @@ store, and React/TypeScript flowsheet workspace.
 - Source, mixer, splitter, and sink unit operations
 - Directed flowsheet validation and topological execution
 - Unit and flowsheet degrees-of-freedom reporting
-- Component and total-molar-flow conservation diagnostics
+- Unit and overall-flowsheet material and energy conservation diagnostics
+- Calculation-specific, scale-aware residual tolerances exposed in solve results
 - Ideal-gas and incompressible-liquid enthalpy models with provenance
 - Energy balances for mixers, heaters/coolers, pumps, and valves
 - Raoult-law bubble/dew, TP and PH flash, and a two-phase separator
@@ -62,7 +63,8 @@ npm run build --prefix web
 ```
 
 The command prints a JSON solve result containing stream states, degrees of
-freedom, residuals, warnings, and execution order.
+freedom, unit and flowsheet-boundary residuals, applied tolerances, warnings,
+and execution order.
 
 ## Project format
 
@@ -80,4 +82,3 @@ The broader roadmap and research are in [`PROJECT_PLAN.md`](PROJECT_PLAN.md).
 ## License
 
 OpenPlant is available under the [MIT License](LICENSE).
-

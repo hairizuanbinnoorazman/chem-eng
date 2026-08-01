@@ -70,6 +70,12 @@ class EnergyBalanceTests(unittest.TestCase):
         self.assertTrue(
             all(item.passed for item in result.residuals if item.quantity == "energy")
         )
+        boundary_energy = [
+            item for item in result.boundary_residuals if item.quantity == "energy"
+        ]
+        self.assertEqual(len(boundary_energy), 1)
+        self.assertTrue(boundary_energy[0].passed)
+        self.assertEqual(boundary_energy[0].tolerance.relative, 1e-7)
 
     def test_heater_duty_calculates_outlet_temperature(self) -> None:
         model = water_process(

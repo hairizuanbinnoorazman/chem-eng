@@ -61,11 +61,11 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         )
 
     @application.get("/api/v1/health")
-    def health() -> dict[str, str]:
+    async def health() -> dict[str, str]:
         return {"status": "ok", "schema_version": "1.0"}
 
     @application.post("/api/v1/solve")
-    def solve(request: SolveRequest) -> dict[str, Any]:
+    async def solve(request: SolveRequest) -> dict[str, Any]:
         try:
             return SimulationSolver().solve(request.project.to_domain()).to_dict()
         except SimulationError as error:
@@ -77,25 +77,27 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     @application.get(
         "/api/v1/projects", response_model=list[ProjectSummarySchema]
     )
-    def list_projects() -> list[dict[str, str]]:
+    async def list_projects() -> list[dict[str, str]]:
         return repository.list()
 
     @application.post(
         "/api/v1/projects", response_model=StoredProjectSchema, status_code=201
     )
-    def create_project(request: SaveProjectRequest) -> dict[str, object]:
+    async def create_project(request: SaveProjectRequest) -> dict[str, object]:
         request.project.to_domain()
         return repository.create(request.project)
 
     @application.get("/api/v1/projects/{project_id}", response_model=StoredProjectSchema)
-    def get_project(project_id: str) -> dict[str, object]:
+    async def get_project(project_id: str) -> dict[str, object]:
         stored = repository.get(project_id)
         if stored is None:
             raise HTTPException(status_code=404, detail="Project not found")
         return stored
 
     @application.put("/api/v1/projects/{project_id}", response_model=StoredProjectSchema)
-    def update_project(project_id: str, request: SaveProjectRequest) -> dict[str, object]:
+    async def update_project(
+        project_id: str, request: SaveProjectRequest
+    ) -> dict[str, object]:
         request.project.to_domain()
         stored = repository.update(project_id, request.project)
         if stored is None:
@@ -103,19 +105,19 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         return stored
 
     @application.delete("/api/v1/projects/{project_id}", status_code=204)
-    def delete_project(project_id: str) -> None:
+    async def delete_project(project_id: str) -> None:
         if not repository.delete(project_id):
             raise HTTPException(status_code=404, detail="Project not found")
 
     @application.get("/api/v1/examples")
-    def list_examples() -> list[dict[str, str]]:
+    async def list_examples() -> list[dict[str, str]]:
         return [
             {"id": path.stem, "name": load_project(path).name}
             for path in sorted((ROOT / "examples").glob("*.json"))
         ]
 
     @application.get("/api/v1/examples/{example_id}", response_model=ProjectSchema)
-    def get_example(example_id: str) -> dict[str, Any]:
+    async def get_example(example_id: str) -> dict[str, Any]:
         path = ROOT / "examples" / f"{example_id}.json"
         if not path.is_file() or path.parent != (ROOT / "examples"):
             raise HTTPException(status_code=404, detail="Example not found")
@@ -128,7 +130,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
             application.mount("/assets", StaticFiles(directory=assets), name="assets")
 
         @application.get("/{path:path}", include_in_schema=False)
-        def browser_application(path: str) -> FileResponse:
+        async def browser_application(path: str) -> FileResponse:
             candidate = web_dist / path
             if candidate.is_file() and web_dist in candidate.parents:
                 return FileResponse(candidate)

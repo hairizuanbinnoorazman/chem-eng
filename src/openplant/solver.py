@@ -11,8 +11,20 @@ from openplant.operations import OperationWarning, operation_for
 from openplant.phase_equilibrium import RaoultLawPackage
 from openplant.thermo import IdealThermodynamicPackage
 
-RELATIVE_TOLERANCE = 1e-8
-ABSOLUTE_TOLERANCE = 1e-10
+@dataclass(frozen=True, slots=True)
+class ResidualTolerance:
+    absolute: float
+    relative: float
+
+    def to_dict(self) -> dict[str, float]:
+        return {"absolute": self.absolute, "relative": self.relative}
+
+
+TOLERANCE_POLICY = {
+    "total_molar_flow": ResidualTolerance(absolute=1e-10, relative=1e-8),
+    "component_molar_flow": ResidualTolerance(absolute=1e-10, relative=1e-8),
+    "energy": ResidualTolerance(absolute=1e-6, relative=1e-7),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +35,7 @@ class Residual:
     value: float
     normalized_value: float
     passed: bool
+    tolerance: ResidualTolerance
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -32,6 +45,7 @@ class Residual:
             "value": self.value,
             "normalized_value": self.normalized_value,
             "passed": self.passed,
+            "tolerance": self.tolerance.to_dict(),
         }
 
 
@@ -50,6 +64,7 @@ class SolveResult:
     streams: dict[str, MaterialState]
     degrees_of_freedom: DegreesOfFreedomReport
     residuals: tuple[Residual, ...]
+    boundary_residuals: tuple[Residual, ...]
     warnings: tuple[OperationWarning, ...]
     execution_order: tuple[str, ...]
     unit_calculations: dict[str, dict[str, Any]]
@@ -63,6 +78,13 @@ class SolveResult:
             },
             "degrees_of_freedom": self.degrees_of_freedom.to_dict(),
             "residuals": [residual.to_dict() for residual in self.residuals],
+            "boundary_residuals": [
+                residual.to_dict() for residual in self.boundary_residuals
+            ],
+            "tolerance_policy": {
+                quantity: tolerance.to_dict()
+                for quantity, tolerance in TOLERANCE_POLICY.items()
+            },
             "warnings": [warning.to_dict() for warning in self.warnings],
             "execution_order": list(self.execution_order),
             "unit_calculations": self.unit_calculations,
@@ -146,16 +168,68 @@ class SimulationSolver:
                 )
             )
 
-        passed = all(residual.passed for residual in residuals)
+        boundary_residuals = self._boundary_residuals(
+            units,
+            incoming,
+            outgoing,
+            streams,
+            unit_calculations,
+            thermo,
+        )
+        passed = all(
+            residual.passed for residual in (*residuals, *boundary_residuals)
+        )
         return SolveResult(
             status="solved" if passed else "failed_conservation",
             streams=streams,
             degrees_of_freedom=dof,
             residuals=tuple(residuals),
+            boundary_residuals=tuple(boundary_residuals),
             warnings=tuple(warnings),
             execution_order=tuple(order),
             unit_calculations=unit_calculations,
         )
+
+    def _boundary_residuals(
+        self,
+        units: dict[str, UnitDefinition],
+        incoming: dict[str, list[Connection]],
+        outgoing: dict[str, list[Connection]],
+        streams: dict[str, MaterialState],
+        unit_calculations: dict[str, dict[str, Any]],
+        thermo: IdealThermodynamicPackage,
+    ) -> list[Residual]:
+        feeds = {
+            connection.id: streams[connection.id]
+            for unit_id, unit in units.items()
+            if unit.type == "source"
+            for connection in outgoing[unit_id]
+        }
+        products = {
+            connection.id: streams[connection.id]
+            for unit_id, unit in units.items()
+            if unit.type == "sink"
+            for connection in incoming[unit_id]
+        }
+        if not feeds or not products:
+            return []
+
+        residuals = self._material_residuals("flowsheet", feeds, products)
+        energy_transfer = sum(
+            float(calculation["energy_transfer"]["value"])
+            for calculation in unit_calculations.values()
+            if "energy_transfer" in calculation
+        )
+        residuals.extend(
+            self._energy_residuals(
+                "flowsheet",
+                feeds,
+                products,
+                {"energy_transfer": {"value": energy_transfer}},
+                thermo,
+            )
+        )
+        return residuals
 
     def try_solve(self, project: Project) -> dict[str, Any]:
         try:
@@ -387,10 +461,13 @@ def _residual(
     input_value: float,
     output_value: float,
 ) -> Residual:
+    tolerance = TOLERANCE_POLICY[quantity]
     value = input_value - output_value
-    scale = max(abs(input_value), abs(output_value), ABSOLUTE_TOLERANCE)
+    scale = max(abs(input_value), abs(output_value), tolerance.absolute)
     normalized = abs(value) / scale
-    passed = abs(value) <= ABSOLUTE_TOLERANCE or normalized <= RELATIVE_TOLERANCE
+    passed = (
+        abs(value) <= tolerance.absolute or normalized <= tolerance.relative
+    )
     return Residual(
         unit_id=unit_id,
         quantity=quantity,
@@ -398,6 +475,7 @@ def _residual(
         value=value,
         normalized_value=normalized,
         passed=passed,
+        tolerance=tolerance,
     )
 
 
@@ -411,4 +489,3 @@ def _ensure_unique(values: list[str], entity: str) -> None:
             f"{entity.capitalize()} IDs must be unique",
             {"entity": entity, "duplicates": duplicates},
         )
-
